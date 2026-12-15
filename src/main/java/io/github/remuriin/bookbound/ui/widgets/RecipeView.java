@@ -47,7 +47,11 @@ public final class RecipeView {
 		double localY(double mouseY) { return (mouseY - this.recipeDrawY) / this.scale; }
 	}
 
+	private record WorkstationSlot(Rect rect, ITypedIngredient<?> ingredient) {
+	}
+
 	private List<CardPlacement> visibleCards = List.of();
+	private List<WorkstationSlot> visibleWorkstations = List.of();
 
 	public List<IRecipeLayoutDrawable<?>> visibleLayouts() {
 		return this.visibleCards.stream().map(CardPlacement::layout).toList();
@@ -72,6 +76,11 @@ public final class RecipeView {
 			Optional<RecipeSlotUnderMouse> slot = card.layout().getSlotUnderMouse(card.localX(mouseX), card.localY(mouseY));
 			if (slot.isPresent()) {
 				return slot.get().slot().getDisplayedIngredient();
+			}
+		}
+		for (WorkstationSlot station : this.visibleWorkstations) {
+			if (station.rect().contains(mouseX, mouseY)) {
+				return Optional.of(station.ingredient());
 			}
 		}
 		return Optional.empty();
@@ -223,11 +232,6 @@ public final class RecipeView {
 				return true;
 			}
 
-			// Workstation selector
-			if (handleWorkstationClick(mx, my, l, state, methodTabs.workstations())) {
-				return true;
-			}
-
 			// Pager arrows
 			int totalPages = pageCount(l, methodTabs);
 			int page = Math.max(0, Math.min(totalPages - 1, state.recipePage()));
@@ -241,6 +245,11 @@ public final class RecipeView {
 				state.setRecipePage(page + 1, totalPages);
 				return true;
 			}
+		}
+
+		// Workstation strip (left-click: page arrows or recipe, right-click: uses)
+		if (handleWorkstationClick(event, l, state, methodTabs.workstations())) {
+			return true;
 		}
 
 		// Recipe card buttons & slot drilling
@@ -323,10 +332,13 @@ public final class RecipeView {
 		}
 	}
 
-	private static void drawWorkstationSelector(
+	private void drawWorkstationSelector(
 		GuiGraphicsExtractor g, PanelLayout l, PanelState state, List<ITypedIngredient<?>> stations, int mx, int my
 	) {
-		if (stations.isEmpty()) return;
+		if (stations.isEmpty()) {
+			this.visibleWorkstations = List.of();
+			return;
+		}
 		Rect box = l.workstationBox();
 		BookboundSprites.draw(g, BookboundSprites.WORKSTATION_BOX, box);
 
@@ -348,22 +360,27 @@ public final class RecipeView {
 		int start = page * 3;
 		int end = Math.min(stations.size(), start + 3);
 		int sy = box.y() + 2;
+		List<WorkstationSlot> slots = new ArrayList<>(end - start);
 		for (int i = start; i < end; i++) {
 			int sx = box.x() + 14 + (i - start) * 16;
-			if (i == state.workstationIndex()) {
-				g.fill(sx, sy, sx + 16, sy + 16, 0x44FFFFFF);
-			}
-			IngredientTooltipHelper.renderIngredient(g, stations.get(i), sx, sy);
-			if (mx >= sx && mx < sx + 16 && my >= sy && my < sy + 16) {
-				hovered = stations.get(i);
+			ITypedIngredient<?> station = stations.get(i);
+			IngredientTooltipHelper.renderIngredient(g, station, sx, sy);
+			Rect slotRect = new Rect(sx, sy, 16, 16);
+			slots.add(new WorkstationSlot(slotRect, station));
+			if (slotRect.contains(mx, my)) {
+				hovered = station;
 			}
 		}
+		this.visibleWorkstations = slots;
 		if (hovered != null) {
 			IngredientTooltipHelper.showIngredientTooltip(g, hovered, mx, my);
 		}
 	}
 
-	private static boolean handleWorkstationClick(double mx, double my, PanelLayout l, PanelState state, List<ITypedIngredient<?>> stations) {
+	private static boolean handleWorkstationClick(
+		MouseButtonEvent event, PanelLayout l, PanelState state, List<ITypedIngredient<?>> stations
+	) {
+		double mx = event.x(), my = event.y();
 		Rect box = l.workstationBox();
 		if (stations.isEmpty() || !box.contains(mx, my)) return false;
 
@@ -372,25 +389,35 @@ public final class RecipeView {
 		boolean canPrev = stations.size() > 3 && page > 0;
 		boolean canNext = stations.size() > 3 && page < maxPage;
 
-		if (workstationLeftArrow(box).contains(mx, my)) {
-			if (canPrev) {
-				BookboundSounds.playClick();
-				state.setWorkstationPage(page - 1, stations.size());
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			if (workstationLeftArrow(box).contains(mx, my)) {
+				if (canPrev) {
+					BookboundSounds.playClick();
+					state.setWorkstationPage(page - 1, stations.size());
+				}
+				return true;
 			}
-			return true;
-		}
-		if (workstationRightArrow(box).contains(mx, my)) {
-			if (canNext) {
-				BookboundSounds.playClick();
-				state.setWorkstationPage(page + 1, stations.size());
+			if (workstationRightArrow(box).contains(mx, my)) {
+				if (canNext) {
+					BookboundSounds.playClick();
+					state.setWorkstationPage(page + 1, stations.size());
+				}
+				return true;
 			}
-			return true;
 		}
 		if (mx >= box.x() + 14 && mx < box.x() + 62 && my >= box.y() + 2 && my < box.y() + 18) {
 			int idx = page * 3 + (int) ((mx - (box.x() + 14)) / 16);
 			if (idx >= 0 && idx < stations.size()) {
-				BookboundSounds.playClick();
-				state.selectWorkstation(idx, stations.size());
+				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+					BookboundSounds.playClick();
+					Bookbound.get().openRecipe(stations.get(idx));
+					return true;
+				}
+				if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+					BookboundSounds.playClick();
+					Bookbound.get().openUses(stations.get(idx));
+					return true;
+				}
 			}
 		}
 		return true;
