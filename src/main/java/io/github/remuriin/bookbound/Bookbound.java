@@ -121,11 +121,7 @@ public final class Bookbound {
 	public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
 		this.runtime = jeiRuntime;
 		this.craftability.invalidate();
-		this.categoryResolver.rebuild(
-			jeiRuntime.getIngredientManager(),
-			jeiRuntime.getRecipeManager(),
-			this.config
-		);
+		this.categoryResolver.rebuild(jeiRuntime, this.config);
 		restoreHistory(jeiRuntime);
 		LOGGER.info("JEI Bookbound attached to JEI runtime ({} side tabs)", this.categoryResolver.tabs().size());
 	}
@@ -133,11 +129,7 @@ public final class Bookbound {
 	public void onRuntimeRefreshed() {
 		this.craftability.invalidate();
 		if (this.runtime != null) {
-			this.categoryResolver.rebuild(
-				this.runtime.getIngredientManager(),
-				this.runtime.getRecipeManager(),
-				this.config
-			);
+			this.categoryResolver.rebuild(this.runtime, this.config);
 		}
 		if (this.searchBackend != null) {
 			this.searchBackend.rebuild();
