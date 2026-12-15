@@ -109,7 +109,7 @@ public final class LayoutCalculator {
 		Rect bottomRow = new Rect(bodyX + 5, bottomY, 139, BOTTOM_ROW_OVERHANG);
 		Rect wrenchButton = new Rect(bodyX + 5, bottomY + 2, 16, 16);
 		Rect bookmarkToggle = new Rect(bodyX + 26, bottomY + 2, 14, 16);
-		Rect workstationBox = new Rect(bodyX + 44, bottomY, 72, 21);
+		Rect workstationBox = new Rect(bodyX + 42, bottomY - 4, 76, 25);
 		Rect historyTab = new Rect(bodyX + 120, bottomY, 24, 21);
 
 		Rect sortToggleTab = new Rect(bodyX - 27, bodyY + bodyHeight - 45, 30, 45);

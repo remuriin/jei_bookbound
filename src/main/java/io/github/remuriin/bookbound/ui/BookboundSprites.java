@@ -58,7 +58,11 @@ public final class BookboundSprites {
 
 	public static final Identifier WORKSTATION_BOX = Bookbound.id("workstation/box");
 	public static final Identifier WORKSTATION_ARROW_LEFT = Bookbound.id("workstation/arrow_left");
+	public static final Identifier WORKSTATION_ARROW_LEFT_HIGHLIGHTED = Bookbound.id("workstation/arrow_left_highlighted");
+	public static final Identifier WORKSTATION_ARROW_LEFT_DISABLED = Bookbound.id("workstation/arrow_left_disabled");
 	public static final Identifier WORKSTATION_ARROW_RIGHT = Bookbound.id("workstation/arrow_right");
+	public static final Identifier WORKSTATION_ARROW_RIGHT_HIGHLIGHTED = Bookbound.id("workstation/arrow_right_highlighted");
+	public static final Identifier WORKSTATION_ARROW_RIGHT_DISABLED = Bookbound.id("workstation/arrow_right_disabled");
 
 	public static final Identifier SORT_TAB_FRAME = Bookbound.id("sort/tab_frame");
 	public static final Identifier SORT_CRAFTABLE_FIRST_ON = Bookbound.id("sort/craftable_first_on");
