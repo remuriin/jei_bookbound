@@ -179,6 +179,12 @@ public final class BookboundPanel {
 		return this.itemGrid;
 	}
 
+	public void tick() {
+		if (Bookbound.get().state().isRecipeContext()) {
+			this.recipeView.tick();
+		}
+	}
+
 	public void extract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
 		this.lastMouseX = mouseX;
 		this.lastMouseY = mouseY;

@@ -52,6 +52,12 @@ public final class RecipeView {
 		return this.visibleCards.stream().map(CardPlacement::layout).toList();
 	}
 
+	public void tick() {
+		for (CardPlacement card : this.visibleCards) {
+			card.layout().tick();
+		}
+	}
+
 	public int pageCount(PanelLayout layout, MethodTabs methodTabs) {
 		List<IRecipeLayoutDrawable<?>> all = methodTabs.layouts();
 		if (all.isEmpty()) return 1;

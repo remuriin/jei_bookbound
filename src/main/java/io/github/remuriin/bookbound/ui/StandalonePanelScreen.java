@@ -69,6 +69,12 @@ public final class StandalonePanelScreen extends Screen {
 	}
 
 	@Override
+	public void tick() {
+		super.tick();
+		Bookbound.get().panel().tick();
+	}
+
+	@Override
 	public void onClose() {
 		Bookbound.get().panel().detach(this);
 		Minecraft.getInstance().gui.setScreen(this.parent);

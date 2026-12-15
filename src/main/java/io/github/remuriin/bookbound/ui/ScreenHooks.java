@@ -44,9 +44,12 @@ public final class ScreenHooks {
 		ScreenEvents.afterExtract(screen).register((scr, graphics, mouseX, mouseY, tickDelta) ->
 			panel.extract(containerScreen, graphics, mouseX, mouseY, tickDelta)
 		);
-		ScreenMouseEvents.allowMouseClick(screen).register((scr, event) ->
-			!panel.onMouseClicked(containerScreen, event)
-		);
+		ScreenEvents.afterTick(screen).register(scr -> panel.tick());
+		ScreenMouseEvents.allowMouseClick(screen).register((scr, event) -> {
+			if (panel.onMouseClicked(containerScreen, event)) return false;
+			if (event.button() == 0 && handleClickableRecipeArea(containerScreen, event.x(), event.y())) return false;
+			return true;
+		});
 		ScreenMouseEvents.allowMouseScroll(screen).register((scr, mouseX, mouseY, horizontalAmount, verticalAmount) ->
 			!panel.onMouseScrolled(containerScreen, mouseX, mouseY, verticalAmount)
 		);
@@ -57,6 +60,19 @@ public final class ScreenHooks {
 			!panel.onCharTyped(containerScreen, event)
 		);
 		ScreenEvents.remove(screen).register(panel::detach);
+	}
+
+	private static boolean handleClickableRecipeArea(AbstractContainerScreen<?> screen, double mx, double my) {
+		return Bookbound.get().runtime().map(rt -> {
+			double relX = mx - screen.leftPos;
+			double relY = my - screen.topPos;
+			var area = rt.getScreenHelper().getGuiClickableArea(screen, relX, relY).findFirst();
+			if (area.isPresent()) {
+				area.get().onClick(rt.getJeiHelpers().getFocusFactory(), rt.getGuiRuntime().getRecipesGui());
+				return true;
+			}
+			return false;
+		}).orElse(false);
 	}
 
 	private static List<Rect> collectExclusionAreas(AbstractContainerScreen<?> screen, BookboundPanel panel) {
