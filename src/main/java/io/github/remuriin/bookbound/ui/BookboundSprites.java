@@ -16,8 +16,10 @@ public final class BookboundSprites {
 	public static final Identifier TAB_TOP_SELECTED = Bookbound.id("tab/top_selected");
 	public static final Identifier TAB_SCROLL_UP = Bookbound.id("tab/scroll_up");
 	public static final Identifier TAB_SCROLL_UP_HIGHLIGHTED = Bookbound.id("tab/scroll_up_highlighted");
+	public static final Identifier TAB_SCROLL_UP_DISABLED = Bookbound.id("tab/scroll_up_disabled");
 	public static final Identifier TAB_SCROLL_DOWN = Bookbound.id("tab/scroll_down");
 	public static final Identifier TAB_SCROLL_DOWN_HIGHLIGHTED = Bookbound.id("tab/scroll_down_highlighted");
+	public static final Identifier TAB_SCROLL_DOWN_DISABLED = Bookbound.id("tab/scroll_down_disabled");
 
 	public static final Identifier SLOT_CRAFTABLE = Bookbound.id("slot/craftable");
 	public static final Identifier SLOT_UNCRAFTABLE = Bookbound.id("slot/uncraftable");
