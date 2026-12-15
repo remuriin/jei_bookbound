@@ -4,11 +4,11 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import io.github.remuriin.bookbound.Bookbound;
+import io.github.remuriin.bookbound.jei.BookmarkBackend;
 import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.recipe.types.IRecipeType;
-import mezz.jei.api.runtime.IBookmarkManager;
 import mezz.jei.api.runtime.IIngredientManager;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -23,7 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public final class SimpleBookmarkStore implements IBookmarkManager {
+public final class SimpleBookmarkStore implements BookmarkBackend {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Type STRING_LIST = new TypeToken<List<String>>() {}.getType();
 
@@ -34,6 +34,11 @@ public final class SimpleBookmarkStore implements IBookmarkManager {
 	public SimpleBookmarkStore(IIngredientManager ingredientManager) {
 		this.ingredientManager = ingredientManager;
 		load();
+	}
+
+	@Override
+	public boolean isIngredientOrRecipeOutputBookmarked(ITypedIngredient<?> ingredient) {
+		return contains(ingredient);
 	}
 
 	@Override

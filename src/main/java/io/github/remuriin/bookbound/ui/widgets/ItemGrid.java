@@ -7,6 +7,7 @@ import io.github.remuriin.bookbound.core.PanelLayout;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.Rect;
 import io.github.remuriin.bookbound.jei.JeiInternals;
+import io.github.remuriin.bookbound.ui.BookboundSounds;
 import io.github.remuriin.bookbound.ui.BookboundSprites;
 import io.github.remuriin.bookbound.ui.IngredientTooltipHelper;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -73,24 +74,25 @@ public final class ItemGrid {
 		ITypedIngredient<?> hovered = null;
 		for (int row = 0; row < layout.rows(); row++) {
 			for (int col = 0; col < LayoutCalculator.GRID_COLUMNS; col++) {
+				int idx = startIndex + row * LayoutCalculator.GRID_COLUMNS + col;
+				if (idx >= items.size()) {
+					continue;
+				}
 				int sx = layout.gridArea().x() + col * LayoutCalculator.SLOT_SIZE;
 				int sy = layout.gridArea().y() + row * LayoutCalculator.SLOT_SIZE;
-				int idx = startIndex + row * LayoutCalculator.GRID_COLUMNS + col;
-				ITypedIngredient<?> entry = idx < items.size() ? items.get(idx) : null;
+				ITypedIngredient<?> entry = items.get(idx);
 
-				boolean craftable = entry == null || Bookbound.get().isCraftableForDisplay(entry);
+				boolean craftable = Bookbound.get().isCraftableForDisplay(entry);
 				Identifier slotSprite = craftable
 					? BookboundSprites.SLOT_CRAFTABLE
 					: BookboundSprites.SLOT_UNCRAFTABLE;
 				BookboundSprites.draw(graphics, slotSprite, sx, sy, LayoutCalculator.SLOT_SIZE, LayoutCalculator.SLOT_SIZE);
 
-				if (entry != null) {
-					IngredientTooltipHelper.renderIngredient(graphics, entry, sx + 4, sy + 4);
-					if (mouseX >= sx && mouseX < sx + LayoutCalculator.SLOT_SIZE
-						&& mouseY >= sy && mouseY < sy + LayoutCalculator.SLOT_SIZE) {
-						graphics.fill(sx + 2, sy + 2, sx + 22, sy + 22, 0x55FFFFFF);
-						hovered = entry;
-					}
+				IngredientTooltipHelper.renderIngredient(graphics, entry, sx + 4, sy + 4);
+				if (mouseX >= sx && mouseX < sx + LayoutCalculator.SLOT_SIZE
+					&& mouseY >= sy && mouseY < sy + LayoutCalculator.SLOT_SIZE) {
+					graphics.fill(sx + 2, sy + 2, sx + 22, sy + 22, 0x55FFFFFF);
+					hovered = entry;
 				}
 			}
 		}
@@ -139,10 +141,12 @@ public final class ItemGrid {
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			if (page > 0 && prevArrowRect(layout).contains(mx, my)) {
 				state.setGridPage(page - 1, totalPages);
+				BookboundSounds.playClick();
 				return true;
 			}
 			if (page < totalPages - 1 && nextArrowRect(layout).contains(mx, my)) {
 				state.setGridPage(page + 1, totalPages);
+				BookboundSounds.playClick();
 				return true;
 			}
 		}
@@ -155,6 +159,7 @@ public final class ItemGrid {
 
 		if (JeiInternals.isEditModeEnabled() && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			toggleHideIngredient(ingredient);
+			BookboundSounds.playClick();
 			return true;
 		}
 
@@ -165,14 +170,17 @@ public final class ItemGrid {
 					: stack.getMaxStackSize();
 				JeiInternals.giveItemStack(stack, count);
 			});
+			BookboundSounds.playClick();
 			return true;
 		}
 
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			BookboundSounds.playClick();
 			Bookbound.get().openRecipe(ingredient);
 			return true;
 		}
 		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+			BookboundSounds.playClick();
 			Bookbound.get().openUses(ingredient);
 			return true;
 		}

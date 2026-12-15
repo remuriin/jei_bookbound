@@ -6,6 +6,7 @@ import io.github.remuriin.bookbound.core.LayoutCalculator;
 import io.github.remuriin.bookbound.core.PanelLayout;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.Rect;
+import io.github.remuriin.bookbound.ui.BookboundSounds;
 import io.github.remuriin.bookbound.ui.BookboundSprites;
 import io.github.remuriin.bookbound.ui.IngredientTooltipHelper;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -54,17 +55,16 @@ public final class HistoryList {
 		ITypedIngredient<?> hovered = null;
 		for (int row = 0; row < l.rows(); row++) {
 			for (int col = 0; col < LayoutCalculator.GRID_COLUMNS; col++) {
+				int idx = start + row * LayoutCalculator.GRID_COLUMNS + col;
+				if (idx >= entries.size()) continue;
 				int sx = area.x() + col * LayoutCalculator.SLOT_SIZE;
 				int sy = area.y() + row * LayoutCalculator.SLOT_SIZE;
 				BookboundSprites.draw(g, BookboundSprites.SLOT_CRAFTABLE, sx, sy, LayoutCalculator.SLOT_SIZE, LayoutCalculator.SLOT_SIZE);
-				int idx = start + row * LayoutCalculator.GRID_COLUMNS + col;
-				if (idx < entries.size()) {
-					ITypedIngredient<?> entry = entries.get(idx);
-					IngredientTooltipHelper.renderIngredient(g, entry, sx + 4, sy + 4);
-					if (mx >= sx && mx < sx + LayoutCalculator.SLOT_SIZE && my >= sy && my < sy + LayoutCalculator.SLOT_SIZE) {
-						g.fill(sx + 2, sy + 2, sx + 22, sy + 22, 0x55FFFFFF);
-						hovered = entry;
-					}
+				ITypedIngredient<?> entry = entries.get(idx);
+				IngredientTooltipHelper.renderIngredient(g, entry, sx + 4, sy + 4);
+				if (mx >= sx && mx < sx + LayoutCalculator.SLOT_SIZE && my >= sy && my < sy + LayoutCalculator.SLOT_SIZE) {
+					g.fill(sx + 2, sy + 2, sx + 22, sy + 22, 0x55FFFFFF);
+					hovered = entry;
 				}
 			}
 		}
@@ -94,10 +94,12 @@ public final class HistoryList {
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			if (page > 0 && ItemGrid.prevArrowRect(l).contains(mx, my)) {
 				state.setGridPage(page - 1, totalPages);
+				BookboundSounds.playClick();
 				return true;
 			}
 			if (page < totalPages - 1 && ItemGrid.nextArrowRect(l).contains(mx, my)) {
 				state.setGridPage(page + 1, totalPages);
+				BookboundSounds.playClick();
 				return true;
 			}
 		}
@@ -105,10 +107,12 @@ public final class HistoryList {
 		Optional<ITypedIngredient<?>> clicked = getIngredientAt(l, state, entries, mx, my);
 		if (clicked.isEmpty()) return false;
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			BookboundSounds.playClick();
 			Bookbound.get().openRecipe(clicked.get());
 			return true;
 		}
 		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+			BookboundSounds.playClick();
 			Bookbound.get().openUses(clicked.get());
 			return true;
 		}

@@ -198,10 +198,10 @@ public final class BookboundPanel {
 		PanelLayout l = this.layout;
 		List<SideTab> sideTabs = bookbound.visibleSideTabs();
 
-		// 1. Side category tabs & Top crafting-method tabs (behind/joining panel body)
-		this.sideTabStrip.extract(graphics, l, state, sideTabs, mouseX, mouseY);
+		// 1. Unselected side & top tabs (behind panel body)
+		this.sideTabStrip.extractUnselected(graphics, l, state, sideTabs, mouseX, mouseY);
 		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.topTabStrip.extract(
+			this.topTabStrip.extractUnselected(
 				graphics,
 				l,
 				state,
@@ -214,6 +214,20 @@ public final class BookboundPanel {
 
 		// 2. Main nine-slice panel body
 		BookboundSprites.draw(graphics, BookboundSprites.PANEL_BACKGROUND, l.body());
+
+		// 2b. Selected side & top tabs (drawn over panel edge so #C6C6C6 merges seamlessly)
+		this.sideTabStrip.extractSelected(graphics, l, state, sideTabs, mouseX, mouseY);
+		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			this.topTabStrip.extractSelected(
+				graphics,
+				l,
+				state,
+				bookbound.methodTabs().categories(),
+				bookbound.runtime().get().getRecipeManager(),
+				mouseX,
+				mouseY
+			);
+		}
 
 		// 3. Search bar & craftables toggle (completely absent in History context)
 		if (state.hasSearchBar()) {
@@ -264,11 +278,15 @@ public final class BookboundPanel {
 		Bookbound bookbound = Bookbound.get();
 		PanelState state = bookbound.state();
 		PanelLayout l = this.layout;
-		this.sideTabStrip.extract(graphics, l, state, bookbound.visibleSideTabs(), mouseX, mouseY);
+		this.sideTabStrip.extractUnselected(graphics, l, state, bookbound.visibleSideTabs(), mouseX, mouseY);
 		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.topTabStrip.extract(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), mouseX, mouseY);
+			this.topTabStrip.extractUnselected(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), mouseX, mouseY);
 		}
 		BookboundSprites.draw(graphics, BookboundSprites.PANEL_BACKGROUND, l.body());
+		this.sideTabStrip.extractSelected(graphics, l, state, bookbound.visibleSideTabs(), mouseX, mouseY);
+		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			this.topTabStrip.extractSelected(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), mouseX, mouseY);
+		}
 		if (state.hasSearchBar()) {
 			this.searchBar.extract(graphics, l, state, mouseX, mouseY, tickDelta);
 			BookboundSprites.draw(graphics, state.craftablesOnly() ? BookboundSprites.CRAFTABLES_ON : BookboundSprites.CRAFTABLES_OFF, l.craftablesToggle());
@@ -367,6 +385,7 @@ public final class BookboundPanel {
 		if (state.hasSearchBar()
 			&& event.button() == InputConstants.MOUSE_BUTTON_LEFT
 			&& l.craftablesToggle().contains(mx, my)) {
+			BookboundSounds.playClick();
 			state.toggleCraftablesOnly();
 			return true;
 		}
@@ -389,15 +408,18 @@ public final class BookboundPanel {
 		// Bottom row buttons
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			if (l.wrenchButton().contains(mx, my)) {
+				BookboundSounds.playClick();
 				state.toggleQuickMenu();
 				return true;
 			}
 			if (l.bookmarkToggle().contains(mx, my)) {
+				BookboundSounds.playClick();
 				state.toggleBookmarksOnly();
 				bookbound.methodTabs().invalidateLayouts();
 				return true;
 			}
 			if (l.historyTab().contains(mx, my)) {
+				BookboundSounds.playClick();
 				this.searchBar.unfocus();
 				state.activateHistoryTab();
 				return true;
@@ -550,7 +572,7 @@ public final class BookboundPanel {
 		if (hoveredSlot != null && hoveredSlot.hasItem()) {
 			ItemStack stack = hoveredSlot.getItem();
 			Optional<ITypedIngredient<ItemStack>> typed = runtime.getIngredientManager()
-				.createTypedIngredient(VanillaTypes.ITEM_STACK, stack, false);
+				.createTypedIngredient(VanillaTypes.ITEM_STACK, stack, true);
 			if (typed.isPresent()) {
 				return Optional.of(typed.get());
 			}

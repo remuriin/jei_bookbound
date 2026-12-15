@@ -5,6 +5,7 @@ import io.github.remuriin.bookbound.core.MethodTabs;
 import io.github.remuriin.bookbound.core.PanelLayout;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.Rect;
+import io.github.remuriin.bookbound.ui.BookboundSounds;
 import io.github.remuriin.bookbound.ui.BookboundSprites;
 import io.github.remuriin.bookbound.ui.IngredientTooltipHelper;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -20,21 +21,36 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 public final class TopTabStrip {
-	private static final int TAB_W = 23;
+	private static final int TAB_W = 24;
 	private static final int TAB_H_SEL = 24;
 	private static final int TAB_H_UNSEL = 22;
 	private static final int TAB_PITCH = 25;
 	private static final int NAV_W = 11;
 	private static final int NAV_H = 13;
 
-	public void extract(
+	public void extractUnselected(
+		GuiGraphicsExtractor graphics, PanelLayout layout, PanelState state,
+		List<IRecipeCategory<?>> categories, IRecipeManager recipeManager, int mouseX, int mouseY
+	) {
+		extractLayer(graphics, layout, state, categories, recipeManager, mouseX, mouseY, false);
+	}
+
+	public void extractSelected(
+		GuiGraphicsExtractor graphics, PanelLayout layout, PanelState state,
+		List<IRecipeCategory<?>> categories, IRecipeManager recipeManager, int mouseX, int mouseY
+	) {
+		extractLayer(graphics, layout, state, categories, recipeManager, mouseX, mouseY, true);
+	}
+
+	private void extractLayer(
 		GuiGraphicsExtractor graphics,
 		PanelLayout layout,
 		PanelState state,
 		List<IRecipeCategory<?>> categories,
 		IRecipeManager recipeManager,
 		int mouseX,
-		int mouseY
+		int mouseY,
+		boolean selectedPass
 	) {
 		if (categories.isEmpty()) return;
 
@@ -48,7 +64,7 @@ public final class TopTabStrip {
 		int baseX = layout.body().x() + (paged ? 14 : 3);
 		int baseY = layout.body().y() - 21;
 
-		if (paged) {
+		if (!selectedPass && paged) {
 			Rect left = leftArrowRect(layout);
 			if (page > 0) {
 				BookboundSprites.draw(graphics, left.contains(mouseX, mouseY)
@@ -65,6 +81,8 @@ public final class TopTabStrip {
 		for (int i = startIdx; i < endIdx; i++) {
 			IRecipeCategory<?> cat = categories.get(i);
 			boolean selected = i == state.methodTabIndex();
+			if (selected != selectedPass) continue;
+
 			int tx = baseX + (i - startIdx) * TAB_PITCH;
 			int th = selected ? TAB_H_SEL : TAB_H_UNSEL;
 			Identifier sprite = selected ? BookboundSprites.TAB_TOP_SELECTED : BookboundSprites.TAB_TOP;
@@ -78,7 +96,7 @@ public final class TopTabStrip {
 			} else {
 				List<ITypedIngredient<?>> stations = MethodTabs.lookupWorkstations(recipeManager, cat.getRecipeType());
 				if (!stations.isEmpty()) {
-					IngredientTooltipHelper.renderIngredient(graphics, stations.getFirst(), tx + 3, baseY + 3);
+					IngredientTooltipHelper.renderIngredient(graphics, stations.getFirst(), tx + 4, baseY + 3);
 				}
 			}
 
@@ -110,10 +128,12 @@ public final class TopTabStrip {
 		if (paged) {
 			if (page > 0 && leftArrowRect(layout).contains(mx, my)) {
 				state.setMethodTabPage(page - 1, categories.size());
+				BookboundSounds.playClick();
 				return true;
 			}
 			if (page < maxPage && rightArrowRect(layout).contains(mx, my)) {
 				state.setMethodTabPage(page + 1, categories.size());
+				BookboundSounds.playClick();
 				return true;
 			}
 		}
@@ -125,6 +145,7 @@ public final class TopTabStrip {
 		for (int i = startIdx; i < endIdx; i++) {
 			int tx = baseX + (i - startIdx) * TAB_PITCH;
 			if (new Rect(tx, baseY, TAB_W, TAB_H_UNSEL).contains(mx, my)) {
+				BookboundSounds.playClick();
 				onSelectCategory.accept(i);
 				return true;
 			}

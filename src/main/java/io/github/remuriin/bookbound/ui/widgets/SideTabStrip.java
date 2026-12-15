@@ -5,6 +5,7 @@ import io.github.remuriin.bookbound.core.PanelLayout;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.Rect;
 import io.github.remuriin.bookbound.core.SideTab;
+import io.github.remuriin.bookbound.ui.BookboundSounds;
 import io.github.remuriin.bookbound.ui.BookboundSprites;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,7 +16,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public final class SideTabStrip {
-	private static final int TAB_SELECTED_WIDTH = 33;
+	private static final int TAB_SELECTED_WIDTH = 35;
 	private static final int TAB_UNSELECTED_WIDTH = 31;
 	private static final int TAB_HEIGHT = 26;
 	private static final int TAB_PITCH = 27;
@@ -29,17 +30,28 @@ public final class SideTabStrip {
 		return PanelState.SIDE_TAB_WINDOW;
 	}
 
-	public void extract(
+	public void extractUnselected(
+		GuiGraphicsExtractor graphics, PanelLayout layout, PanelState state, List<SideTab> tabs, int mouseX, int mouseY
+	) {
+		extractLayer(graphics, layout, state, tabs, mouseX, mouseY, false);
+	}
+
+	public void extractSelected(
+		GuiGraphicsExtractor graphics, PanelLayout layout, PanelState state, List<SideTab> tabs, int mouseX, int mouseY
+	) {
+		extractLayer(graphics, layout, state, tabs, mouseX, mouseY, true);
+	}
+
+	private void extractLayer(
 		GuiGraphicsExtractor graphics,
 		PanelLayout layout,
 		PanelState state,
 		List<SideTab> tabs,
 		int mouseX,
-		int mouseY
+		int mouseY,
+		boolean selectedPass
 	) {
-		if (tabs.isEmpty()) {
-			return;
-		}
+		if (tabs.isEmpty()) return;
 
 		int window = visibleWindowSize(layout, state);
 		boolean hasPaging = tabs.size() > window;
@@ -53,7 +65,7 @@ public final class SideTabStrip {
 		int startIndex = page * window;
 		int endIndex = Math.min(tabs.size(), startIndex + window);
 
-		if (hasPaging) {
+		if (!selectedPass && hasPaging) {
 			Rect upRect = upArrowRect(layout);
 			if (page > 0) {
 				Identifier upSprite = upRect.contains(mouseX, mouseY)
@@ -76,13 +88,14 @@ public final class SideTabStrip {
 			int row = i - startIndex;
 			int tabY = startY + row * TAB_PITCH;
 			boolean selected = state.context() != PanelState.Context.HISTORY && tab.id().equals(state.sideTabId());
+			if (selected != selectedPass) continue;
 
-			int tabX = selected ? bodyX - 30 : bodyX - 27;
+			int tabX = selected ? bodyX - 32 : bodyX - 30;
 			int tabW = selected ? TAB_SELECTED_WIDTH : TAB_UNSELECTED_WIDTH;
 			Identifier sprite = selected ? BookboundSprites.TAB_SIDE_SELECTED : BookboundSprites.TAB_SIDE;
 			BookboundSprites.draw(graphics, sprite, tabX, tabY, tabW, TAB_HEIGHT);
 
-			int iconBaseX = selected ? tabX + 8 : tabX + 7;
+			int iconBaseX = selected ? tabX + 9 : tabX + 8;
 			int iconY = tabY + 5;
 			if (!tab.secondaryIcon().isEmpty()) {
 				graphics.fakeItem(tab.primaryIcon(), iconBaseX - 3, iconY);
@@ -124,10 +137,12 @@ public final class SideTabStrip {
 		if (hasPaging) {
 			if (page > 0 && upArrowRect(layout).contains(mx, my)) {
 				state.setSideTabPage(page - 1, tabs.size());
+				BookboundSounds.playClick();
 				return true;
 			}
 			if (page < maxPage && downArrowRect(layout, window, startY).contains(mx, my)) {
 				state.setSideTabPage(page + 1, tabs.size());
+				BookboundSounds.playClick();
 				return true;
 			}
 		}
@@ -140,10 +155,11 @@ public final class SideTabStrip {
 			int row = i - startIndex;
 			int tabY = startY + row * TAB_PITCH;
 			boolean selected = state.context() != PanelState.Context.HISTORY && tab.id().equals(state.sideTabId());
-			int tabX = selected ? bodyX - 30 : bodyX - 27;
+			int tabX = selected ? bodyX - 32 : bodyX - 30;
 			int tabW = selected ? TAB_SELECTED_WIDTH : TAB_UNSELECTED_WIDTH;
 			Rect hit = new Rect(tabX, tabY, tabW - 3, TAB_HEIGHT);
 			if (hit.contains(mx, my)) {
+				BookboundSounds.playClick();
 				onSelectTab.accept(tab.id());
 				return true;
 			}
