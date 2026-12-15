@@ -99,11 +99,7 @@ public final class ScreenHooks {
 	}
 
 	public static boolean isSupportedScreen(AbstractContainerScreen<?> screen) {
-		return Bookbound.get().runtime()
-			.map(IJeiRuntime::getScreenHelper)
-			.flatMap(helper -> helper.getGuiProperties(screen))
-			.isPresent()
-			|| Bookbound.get().runtime().isEmpty();
+		return screen != null && screen.width > 0 && screen.height > 0 && screen.imageWidth > 0 && screen.imageHeight > 0;
 	}
 
 	private static void installToggleButton(AbstractContainerScreen<?> screen) {
@@ -116,7 +112,9 @@ public final class ScreenHooks {
 			if (recipeScreen.recipeBookComponent.isVisible()) {
 				recipeScreen.recipeBookComponent.setVisible(false);
 			}
-			widgets.removeIf(w -> w instanceof ImageButton img && img.sprites == RecipeBookComponent.RECIPE_BUTTON_SPRITES);
+			widgets.removeIf(w -> w instanceof ImageButton img
+				&& img.sprites != null
+				&& img.sprites.equals(RecipeBookComponent.RECIPE_BUTTON_SPRITES));
 			ScreenPosition pos = recipeScreen.getRecipeBookButtonPosition();
 			buttonX = pos.x();
 			buttonY = pos.y();

@@ -183,6 +183,17 @@ public final class JeiInternals {
 		return new SimpleBookmarkStore(registration.getIngredientManager());
 	}
 
+	public static Runnable addOverlayToggleListener(java.util.function.Consumer<Boolean> listener) {
+		if (!degraded) {
+			try {
+				return Internal.getClientToggleState().addOverlayEnabledListener(listener);
+			} catch (Throwable t) {
+				degraded = true;
+			}
+		}
+		return () -> {};
+	}
+
 	public static boolean isCheatModeEnabled() {
 		if (!degraded) {
 			try {
