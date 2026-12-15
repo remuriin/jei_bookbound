@@ -192,77 +192,10 @@ public final class BookboundPanel {
 		if (!this.isVisible() || this.attachedScreen != screen) {
 			return;
 		}
-
-		Bookbound bookbound = Bookbound.get();
-		PanelState state = bookbound.state();
-		PanelLayout l = this.layout;
-		List<SideTab> sideTabs = bookbound.visibleSideTabs();
-
-		// 1. Unselected side & top tabs (behind panel body)
-		this.sideTabStrip.extractUnselected(graphics, l, state, sideTabs, mouseX, mouseY);
-		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.topTabStrip.extractUnselected(
-				graphics,
-				l,
-				state,
-				bookbound.methodTabs().categories(),
-				bookbound.runtime().get().getRecipeManager(),
-				mouseX,
-				mouseY
-			);
-		}
-
-		// 2. Main nine-slice panel body
-		BookboundSprites.draw(graphics, BookboundSprites.PANEL_BACKGROUND, l.body());
-
-		// 2b. Selected side & top tabs (drawn over panel edge so #C6C6C6 merges seamlessly)
-		this.sideTabStrip.extractSelected(graphics, l, state, sideTabs, mouseX, mouseY);
-		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.topTabStrip.extractSelected(
-				graphics,
-				l,
-				state,
-				bookbound.methodTabs().categories(),
-				bookbound.runtime().get().getRecipeManager(),
-				mouseX,
-				mouseY
-			);
-		}
-
-		// 3. Search bar & craftables toggle (completely absent in History context)
-		if (state.hasSearchBar()) {
-			this.searchBar.extract(graphics, l, state, mouseX, mouseY, tickDelta);
-			Identifier craftToggleSprite = state.craftablesOnly()
-				? BookboundSprites.CRAFTABLES_ON
-				: BookboundSprites.CRAFTABLES_OFF;
-			BookboundSprites.draw(graphics, craftToggleSprite, l.craftablesToggle());
-			if (l.craftablesToggle().contains(mouseX, mouseY)) {
-				Component tip = Component.translatable(
-					state.craftablesOnly()
-						? "jei_bookbound.toggle.craftables.on"
-						: "jei_bookbound.toggle.craftables.off"
-				);
-				graphics.setTooltipForNextFrame(Minecraft.getInstance().font, tip, mouseX, mouseY);
-			}
-		}
-
-		// 4. Main content box
-		if (state.context() == PanelState.Context.ITEM_GRID) {
-			List<ITypedIngredient<?>> items = bookbound.getDisplayedGridIngredients();
-			this.itemGrid.extract(graphics, l, state, items, mouseX, mouseY);
-		} else if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.recipeView.extract(screen, graphics, l, state, bookbound.methodTabs(), bookbound.runtime().get(), mouseX, mouseY);
-		} else if (state.context() == PanelState.Context.HISTORY) {
-			this.historyList.extract(graphics, l, state, bookbound.lookupHistory().entries(), mouseX, mouseY);
-		}
-
-		// 5. Bottom row (floating wrench + bookmark on left, boxed history tab on right)
-		drawBottomRow(graphics, l, state, mouseX, mouseY);
-
-		// 6. Full-screen Quick Menu overlay (on top of everything when open)
-		if (state.quickMenuOpen()) {
-			this.quickMenu.extract(screen, graphics, state, mouseX, mouseY);
-		}
+		renderCore(screen, screen, graphics, mouseX, mouseY, tickDelta);
+		// ScreenEvents.afterExtract runs after Screen.extractWithTooltipAndSubtitles already flushed
+		// deferred tooltips, so flush any tooltip queued by Bookbound widgets on the next stratum.
+		graphics.extractDeferredElements(mouseX, mouseY, tickDelta);
 	}
 
 	public void extractStandalone(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
@@ -278,27 +211,37 @@ public final class BookboundPanel {
 		Bookbound bookbound = Bookbound.get();
 		PanelState state = bookbound.state();
 		PanelLayout l = this.layout;
-		this.sideTabStrip.extractUnselected(graphics, l, state, bookbound.visibleSideTabs(), mouseX, mouseY);
+		List<SideTab> sideTabs = bookbound.visibleSideTabs();
+		int pmx = state.quickMenuOpen() ? -1 : mouseX;
+		int pmy = state.quickMenuOpen() ? -1 : mouseY;
+
+		this.sideTabStrip.extractUnselected(graphics, l, state, sideTabs, pmx, pmy);
 		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.topTabStrip.extractUnselected(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), mouseX, mouseY);
+			this.topTabStrip.extractUnselected(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), pmx, pmy);
 		}
 		BookboundSprites.draw(graphics, BookboundSprites.PANEL_BACKGROUND, l.body());
-		this.sideTabStrip.extractSelected(graphics, l, state, bookbound.visibleSideTabs(), mouseX, mouseY);
+		this.sideTabStrip.extractSelected(graphics, l, state, sideTabs, pmx, pmy);
 		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.topTabStrip.extractSelected(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), mouseX, mouseY);
+			this.topTabStrip.extractSelected(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), pmx, pmy);
 		}
 		if (state.hasSearchBar()) {
-			this.searchBar.extract(graphics, l, state, mouseX, mouseY, tickDelta);
+			this.searchBar.extract(graphics, l, state, pmx, pmy, tickDelta);
 			BookboundSprites.draw(graphics, state.craftablesOnly() ? BookboundSprites.CRAFTABLES_ON : BookboundSprites.CRAFTABLES_OFF, l.craftablesToggle());
+			if (l.craftablesToggle().contains(pmx, pmy)) {
+				Component tip = Component.translatable(
+					state.craftablesOnly() ? "jei_bookbound.toggle.craftables.on" : "jei_bookbound.toggle.craftables.off"
+				);
+				graphics.setTooltipForNextFrame(Minecraft.getInstance().font, tip, pmx, pmy);
+			}
 		}
 		if (state.context() == PanelState.Context.ITEM_GRID) {
-			this.itemGrid.extract(graphics, l, state, bookbound.getDisplayedGridIngredients(), mouseX, mouseY);
+			this.itemGrid.extract(graphics, l, state, bookbound.getDisplayedGridIngredients(), pmx, pmy);
 		} else if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
-			this.recipeView.extract(container, graphics, l, state, bookbound.methodTabs(), bookbound.runtime().get(), mouseX, mouseY);
+			this.recipeView.extract(container, graphics, l, state, bookbound.methodTabs(), bookbound.runtime().get(), pmx, pmy);
 		} else if (state.context() == PanelState.Context.HISTORY) {
-			this.historyList.extract(graphics, l, state, bookbound.lookupHistory().entries(), mouseX, mouseY);
+			this.historyList.extract(graphics, l, state, bookbound.lookupHistory().entries(), pmx, pmy);
 		}
-		drawBottomRow(graphics, l, state, mouseX, mouseY);
+		drawBottomRow(graphics, l, state, pmx, pmy);
 		if (state.quickMenuOpen()) {
 			this.quickMenu.extract(host, graphics, state, mouseX, mouseY);
 		}

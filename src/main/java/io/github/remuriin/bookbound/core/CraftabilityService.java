@@ -1,15 +1,17 @@
 package io.github.remuriin.bookbound.core;
 
 import mezz.jei.api.constants.RecipeTypes;
-import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientSupplier;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.recipe.transfer.IRecipeTransferManager;
 import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -33,26 +35,37 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Option A screen-aware craftability service: evaluates whether the player currently holds ingredients
  * for a recipe playable in the currently open container screen (falling back to 2x2 pocket crafting
- * on non-crafting containers like chests or backpacks).
+ * on non-crafting containers like chests or backpacks), and scopes dedicated machine screens to their
+ * own recipe outputs.
  */
 public final class CraftabilityService {
 	private Class<?> cachedScreenClass;
+	private Class<?> cachedScopeScreenClass;
 	private int cachedInventoryRevision = -1;
 	private boolean pocket2x2Only = true;
+	private boolean machineScoped = false;
 	private List<IRecipeCategory<?>> activeCategories = List.of();
 	private final StackedItemContents stackedContents = new StackedItemContents();
 	private final Map<Item, Integer> itemCounts = new HashMap<>();
 	private final Map<Item, Boolean> itemCache = new HashMap<>();
+	private final Set<Item> scopedItems = new HashSet<>();
+	private final Set<String> scopedNonItemUids = new HashSet<>();
 
 	public void invalidate() {
 		this.cachedInventoryRevision = -1;
+		this.cachedScopeScreenClass = null;
+		this.machineScoped = false;
+		this.scopedItems.clear();
+		this.scopedNonItemUids.clear();
 		this.itemCache.clear();
 	}
 
@@ -92,57 +105,102 @@ public final class CraftabilityService {
 			.orElse(false);
 	}
 
+	public boolean isMachineScoped(AbstractContainerScreen<?> screen, IJeiRuntime runtime) {
+		if (runtime == null) return false;
+		sync(screen, runtime);
+		return this.machineScoped;
+	}
+
+	public <T> boolean isInMachineScope(ITypedIngredient<T> ingredient, AbstractContainerScreen<?> screen, IJeiRuntime runtime) {
+		if (runtime == null || ingredient == null) return true;
+		sync(screen, runtime);
+		if (!this.machineScoped) return true;
+		Optional<ItemStack> stack = ingredient.getItemStack();
+		if (stack.isPresent()) {
+			return this.scopedItems.contains(stack.get().getItem());
+		}
+		IIngredientHelper<T> helper = runtime.getIngredientManager().getIngredientHelper(ingredient.getType());
+		return this.scopedNonItemUids.contains(ingredient.getType().getUid() + "|" + helper.getUid(ingredient, UidContext.Ingredient));
+	}
+
 	private void resolveScreenCategories(AbstractContainerScreen<?> screen, IJeiRuntime runtime) {
 		IRecipeManager rm = runtime.getRecipeManager();
 		this.pocket2x2Only = false;
+		this.machineScoped = false;
 
 		if (screen == null || screen instanceof InventoryScreen) {
 			this.pocket2x2Only = true;
 			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.CRAFTING));
-			return;
-		}
-		if (screen instanceof CraftingScreen) {
+		} else if (screen instanceof CraftingScreen) {
 			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.CRAFTING));
-			return;
-		}
-		if (screen instanceof FurnaceScreen) {
+		} else if (screen instanceof FurnaceScreen) {
+			this.machineScoped = true;
 			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.SMELTING));
-			return;
-		}
-		if (screen instanceof SmokerScreen) {
+		} else if (screen instanceof SmokerScreen) {
+			this.machineScoped = true;
 			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.SMOKING));
-			return;
-		}
-		if (screen instanceof BlastFurnaceScreen) {
+		} else if (screen instanceof BlastFurnaceScreen) {
+			this.machineScoped = true;
 			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.BLASTING));
-			return;
-		}
-		if (screen instanceof StonecutterScreen) {
+		} else if (screen instanceof StonecutterScreen) {
+			this.machineScoped = true;
 			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.STONECUTTING));
-			return;
-		}
-		if (screen instanceof SmithingScreen) {
+		} else if (screen instanceof SmithingScreen) {
+			this.machineScoped = true;
 			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.SMITHING));
-			return;
+		} else {
+			// Modded workstations: query JEI transfer handlers for this screen's menu
+			AbstractContainerMenu menu = screen.getMenu();
+			IRecipeTransferManager transferManager = runtime.getRecipeTransferManager();
+			List<IRecipeCategory<?>> matched = new ArrayList<>();
+			rm.createRecipeCategoryLookup().get().forEach(cat -> {
+				if (hasHandler(transferManager, menu, cat)) {
+					matched.add(cat);
+				}
+			});
+
+			if (!matched.isEmpty()) {
+				boolean onlyCrafting = matched.stream().allMatch(cat -> RecipeTypes.CRAFTING.equals(cat.getRecipeType()));
+				this.machineScoped = !onlyCrafting;
+				this.activeCategories = matched;
+			} else {
+				// Non-crafting containers (chests, barrels, backpacks) fall back to 2x2 pocket crafting
+				this.pocket2x2Only = true;
+				this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.CRAFTING));
+			}
 		}
 
-		// Modded workstations: query JEI transfer handlers for this screen's menu
-		AbstractContainerMenu menu = screen.getMenu();
-		IRecipeTransferManager transferManager = runtime.getRecipeTransferManager();
-		List<IRecipeCategory<?>> matched = new ArrayList<>();
-		rm.createRecipeCategoryLookup().get().forEach(cat -> {
-			if (hasHandler(transferManager, menu, cat)) {
-				matched.add(cat);
+		Class<?> screenClass = screen != null ? screen.getClass() : null;
+		if (screenClass != this.cachedScopeScreenClass) {
+			this.cachedScopeScreenClass = screenClass;
+			this.scopedItems.clear();
+			this.scopedNonItemUids.clear();
+			if (this.machineScoped) {
+				IIngredientManager im = runtime.getIngredientManager();
+				for (IRecipeCategory<?> category : this.activeCategories) {
+					collectCategoryOutputs(rm, im, category);
+				}
+			}
+		}
+	}
+
+	private <R> void collectCategoryOutputs(IRecipeManager rm, IIngredientManager im, IRecipeCategory<R> category) {
+		rm.createRecipeLookup(category.getRecipeType()).get().forEach(recipe -> {
+			IIngredientSupplier supplier = rm.getRecipeIngredients(category, recipe, Set.of(RecipeIngredientRole.OUTPUT));
+			for (ITypedIngredient<?> out : supplier.getIngredients(RecipeIngredientRole.OUTPUT)) {
+				addScopedOutput(im, out);
 			}
 		});
+	}
 
-		if (!matched.isEmpty()) {
-			this.activeCategories = matched;
-		} else {
-			// Non-crafting containers (chests, barrels, backpacks) fall back to 2x2 pocket crafting
-			this.pocket2x2Only = true;
-			this.activeCategories = List.of(rm.getRecipeCategory(RecipeTypes.CRAFTING));
+	private <T> void addScopedOutput(IIngredientManager im, ITypedIngredient<T> out) {
+		Optional<ItemStack> stack = out.getItemStack();
+		if (stack.isPresent() && !stack.get().isEmpty()) {
+			this.scopedItems.add(stack.get().getItem());
+			return;
 		}
+		IIngredientHelper<T> helper = im.getIngredientHelper(out.getType());
+		this.scopedNonItemUids.add(out.getType().getUid() + "|" + helper.getUid(out, UidContext.Ingredient));
 	}
 
 	private static <C extends AbstractContainerMenu, R> boolean hasHandler(
