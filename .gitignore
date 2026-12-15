@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# Local mod jars
+libs/
+
+# Fabric Loom dev run
+run/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+Thumbs.db
