@@ -229,13 +229,16 @@ public final class Bookbound {
 		boolean filterTab = !PanelState.TAB_ALL.equals(activeTab);
 		boolean filterBookmarks = this.state.bookmarksOnly() && this.bookmarkManager != null;
 		boolean filterCraftables = this.state.craftablesOnly() && this.runtime != null;
+		boolean filterMachine = this.runtime != null
+			&& this.craftability.isMachineScoped(this.panel.attachedScreen(), this.runtime);
 		boolean filterUnlocks = this.config.unlockMode == BookboundConfig.UnlockMode.VANILLA_UNLOCKS;
-		if (!filterTab && !filterBookmarks && !filterCraftables && !filterUnlocks) return matches;
+		if (!filterTab && !filterBookmarks && !filterCraftables && !filterMachine && !filterUnlocks) return matches;
 
 		java.util.Set<Item> unlocked = filterUnlocks ? UnlockFilter.collectUnlockedItems() : java.util.Set.of();
 		List<ITypedIngredient<?>> filtered = new ArrayList<>();
 		for (ITypedIngredient<?> typed : matches) {
 			if (filterUnlocks && !UnlockFilter.isAllowed(typed, this.config, unlocked)) continue;
+			if (filterMachine && !this.craftability.isInMachineScope(typed, this.panel.attachedScreen(), this.runtime)) continue;
 			if (filterTab && !this.categoryResolver.matchesTab(typed, activeTab)) continue;
 			if (filterBookmarks && !this.bookmarkManager.isIngredientOrRecipeOutputBookmarked(typed)) continue;
 			if (filterCraftables && !isCraftableForDisplay(typed)) continue;
