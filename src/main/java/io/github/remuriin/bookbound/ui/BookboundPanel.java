@@ -317,13 +317,13 @@ public final class BookboundPanel {
 		Identifier bookmarkSprite = state.bookmarksOnly()
 			? BookboundSprites.BOTTOM_BOOKMARK_ACTIVE
 			: BookboundSprites.BOTTOM_BOOKMARK;
-		Identifier historySprite = state.context() == PanelState.Context.HISTORY
-			? BookboundSprites.BOTTOM_HISTORY_TAB_ACTIVE
-			: BookboundSprites.BOTTOM_HISTORY_TAB;
-
 		BookboundSprites.draw(graphics, wrenchSprite, l.wrenchButton());
 		BookboundSprites.draw(graphics, bookmarkSprite, l.bookmarkToggle());
-		BookboundSprites.draw(graphics, historySprite, l.historyTab());
+		if (state.context() == PanelState.Context.HISTORY) {
+			BookboundSprites.draw(graphics, BookboundSprites.BOTTOM_HISTORY_TAB_ACTIVE, l.historyTab().x(), l.body().bottom() - 3, 24, 24);
+		} else {
+			BookboundSprites.draw(graphics, BookboundSprites.BOTTOM_HISTORY_TAB, l.historyTab());
+		}
 
 		if (l.wrenchButton().contains(mouseX, mouseY)) {
 			graphics.setTooltipForNextFrame(

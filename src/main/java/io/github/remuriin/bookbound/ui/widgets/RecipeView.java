@@ -225,7 +225,6 @@ public final class RecipeView {
 
 			// Workstation selector
 			if (handleWorkstationClick(mx, my, l, state, methodTabs.workstations())) {
-				BookboundSounds.playClick();
 				return true;
 			}
 
@@ -333,22 +332,29 @@ public final class RecipeView {
 
 		int maxPage = Math.max(0, (stations.size() - 1) / 3);
 		int page = Math.max(0, Math.min(maxPage, state.workstationPage()));
-		if (stations.size() > 3) {
-			if (page > 0) BookboundSprites.draw(g, BookboundSprites.WORKSTATION_ARROW_LEFT, box.x() + 4, box.y() + 2, 6, 8);
-			if (page < maxPage) BookboundSprites.draw(g, BookboundSprites.WORKSTATION_ARROW_RIGHT, box.right() - 10, box.y() + 2, 6, 8);
-		}
+		boolean canPrev = stations.size() > 3 && page > 0;
+		boolean canNext = stations.size() > 3 && page < maxPage;
+
+		Rect leftArrow = workstationLeftArrow(box);
+		Rect rightArrow = workstationRightArrow(box);
+		Identifier leftSprite = !canPrev ? BookboundSprites.WORKSTATION_ARROW_LEFT_DISABLED
+			: (leftArrow.contains(mx, my) ? BookboundSprites.WORKSTATION_ARROW_LEFT_HIGHLIGHTED : BookboundSprites.WORKSTATION_ARROW_LEFT);
+		Identifier rightSprite = !canNext ? BookboundSprites.WORKSTATION_ARROW_RIGHT_DISABLED
+			: (rightArrow.contains(mx, my) ? BookboundSprites.WORKSTATION_ARROW_RIGHT_HIGHLIGHTED : BookboundSprites.WORKSTATION_ARROW_RIGHT);
+		BookboundSprites.draw(g, leftSprite, leftArrow);
+		BookboundSprites.draw(g, rightSprite, rightArrow);
 
 		ITypedIngredient<?> hovered = null;
 		int start = page * 3;
 		int end = Math.min(stations.size(), start + 3);
+		int sy = box.y() + 2;
 		for (int i = start; i < end; i++) {
-			int sx = box.x() + 12 + (i - start) * 16;
-			int sy = box.y();
+			int sx = box.x() + 14 + (i - start) * 16;
 			if (i == state.workstationIndex()) {
-				g.fill(sx, sy, sx + 16, sy + 14, 0x44FFFFFF);
+				g.fill(sx, sy, sx + 16, sy + 16, 0x44FFFFFF);
 			}
-			IngredientTooltipHelper.renderIngredient(g, stations.get(i), sx, sy - 1);
-			if (mx >= sx && mx < sx + 16 && my >= sy && my < sy + 15) {
+			IngredientTooltipHelper.renderIngredient(g, stations.get(i), sx, sy);
+			if (mx >= sx && mx < sx + 16 && my >= sy && my < sy + 16) {
 				hovered = stations.get(i);
 			}
 		}
@@ -363,22 +369,39 @@ public final class RecipeView {
 
 		int maxPage = Math.max(0, (stations.size() - 1) / 3);
 		int page = Math.max(0, Math.min(maxPage, state.workstationPage()));
-		if (stations.size() > 3) {
-			if (page > 0 && mx < box.x() + 12) {
+		boolean canPrev = stations.size() > 3 && page > 0;
+		boolean canNext = stations.size() > 3 && page < maxPage;
+
+		if (workstationLeftArrow(box).contains(mx, my)) {
+			if (canPrev) {
+				BookboundSounds.playClick();
 				state.setWorkstationPage(page - 1, stations.size());
-				return true;
 			}
-			if (page < maxPage && mx >= box.right() - 12) {
-				state.setWorkstationPage(page + 1, stations.size());
-				return true;
-			}
-		}
-		int idx = page * 3 + (int) ((mx - (box.x() + 12)) / 16);
-		if (idx >= 0 && idx < stations.size()) {
-			state.selectWorkstation(idx, stations.size());
 			return true;
 		}
+		if (workstationRightArrow(box).contains(mx, my)) {
+			if (canNext) {
+				BookboundSounds.playClick();
+				state.setWorkstationPage(page + 1, stations.size());
+			}
+			return true;
+		}
+		if (mx >= box.x() + 14 && mx < box.x() + 62 && my >= box.y() + 2 && my < box.y() + 18) {
+			int idx = page * 3 + (int) ((mx - (box.x() + 14)) / 16);
+			if (idx >= 0 && idx < stations.size()) {
+				BookboundSounds.playClick();
+				state.selectWorkstation(idx, stations.size());
+			}
+		}
 		return true;
+	}
+
+	private static Rect workstationLeftArrow(Rect box) {
+		return new Rect(box.x() + 6, box.y() + 6, 6, 8);
+	}
+
+	private static Rect workstationRightArrow(Rect box) {
+		return new Rect(box.x() + 64, box.y() + 6, 6, 8);
 	}
 
 	private static int cardsPerPage(PanelLayout l, IRecipeCategory<?> cat) {
