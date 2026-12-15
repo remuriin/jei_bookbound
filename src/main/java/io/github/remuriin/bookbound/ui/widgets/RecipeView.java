@@ -31,8 +31,8 @@ import java.util.Optional;
 public final class RecipeView {
 	private static final int CARD_PADDING = 5;
 	private static final int MINI_BTN = 13;
-	private static final int CARD_GAP = 18;
-	private static final int MAX_INNER_W = 115;
+	private static final int CARD_GAP = 5;
+	private static final int MAX_INNER_W = 117;
 
 	private record CardPlacement(
 		IRecipeLayoutDrawable<?> layout,
@@ -405,33 +405,38 @@ public final class RecipeView {
 	}
 
 	private static int cardsPerPage(PanelLayout l, IRecipeCategory<?> cat) {
-		int availH = l.recipeCardsArea().height();
+		int availH = l.recipeCardsArea().height() - 2;
 		float wScale = Math.min(1.0f, (float) MAX_INNER_W / Math.max(1, cat.getWidth()));
-		int cardH = Math.round(cat.getHeight() * wScale) + CARD_PADDING * 2;
-		return Math.max(1, (availH + 4) / (cardH + CARD_GAP));
+		int drawnH = Math.round(cat.getHeight() * wScale);
+		int extraBottom = drawnH < 48 ? MINI_BTN + 2 : 0;
+		int cardH = drawnH + CARD_PADDING * 2 + extraBottom;
+		return Math.max(1, (availH + CARD_GAP) / (cardH + CARD_GAP));
 	}
 
 	private static List<CardPlacement> computePlacements(
 		PanelLayout l, List<IRecipeLayoutDrawable<?>> slice, IRecipeCategory<?> cat, int perPage
 	) {
 		Rect area = l.recipeCardsArea();
-		int maxSlotH = Math.max(36, (area.height() - (perPage - 1) * CARD_GAP - MINI_BTN - 2) / perPage);
+		int availH = area.height() - 2;
+		int maxSlotH = Math.max(36, (availH - (perPage - 1) * CARD_GAP) / perPage);
 		int rawW = Math.max(1, cat.getWidth());
 		int rawH = Math.max(1, cat.getHeight());
-		float scale = Math.min(1.0f, Math.min((float) MAX_INNER_W / rawW, (float) (maxSlotH - CARD_PADDING * 2) / rawH));
+		int prelimH = Math.round(rawH * Math.min(1.0f, (float) MAX_INNER_W / rawW));
+		int extraBottom = prelimH < 48 ? MINI_BTN + 2 : 0;
+		float scale = Math.min(1.0f, Math.min((float) MAX_INNER_W / rawW, (float) (maxSlotH - CARD_PADDING * 2 - extraBottom) / rawH));
 
 		int drawnW = Math.round(rawW * scale);
 		int drawnH = Math.round(rawH * scale);
-		int cardH = drawnH + CARD_PADDING * 2;
-		int y = area.y() + 4;
+		int cardH = drawnH + CARD_PADDING * 2 + extraBottom;
+		int y = area.y() + 2;
 
 		List<CardPlacement> out = new ArrayList<>(slice.size());
 		for (IRecipeLayoutDrawable<?> layout : slice) {
 			Rect cardRect = new Rect(area.x(), y, area.width(), cardH);
 			int rx = cardRect.x() + (cardRect.width() - drawnW) / 2;
 			int ry = cardRect.y() + CARD_PADDING;
-			Rect plus = new Rect(cardRect.right() - MINI_BTN * 2 - 4, cardRect.bottom() + 2, MINI_BTN, MINI_BTN);
-			Rect bm = new Rect(cardRect.right() - MINI_BTN - 2, cardRect.bottom() + 2, MINI_BTN, MINI_BTN);
+			Rect bm = new Rect(cardRect.right() - MINI_BTN - 4, cardRect.bottom() - MINI_BTN - 4, MINI_BTN, MINI_BTN);
+			Rect plus = new Rect(bm.x() - MINI_BTN - 2, bm.y(), MINI_BTN, MINI_BTN);
 			out.add(new CardPlacement(layout, cardRect, plus, bm, rx, ry, scale));
 			y += cardH + CARD_GAP;
 		}
