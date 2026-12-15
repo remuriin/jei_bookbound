@@ -76,19 +76,14 @@ public final class SideTabStrip {
 
 		if (!selectedPass && hasPaging) {
 			Rect upRect = upArrowRect(layout);
-			if (page > 0) {
-				Identifier upSprite = upRect.contains(mouseX, mouseY)
-					? BookboundSprites.TAB_SCROLL_UP_HIGHLIGHTED
-					: BookboundSprites.TAB_SCROLL_UP;
-				BookboundSprites.draw(graphics, upSprite, upRect);
-			}
+			Identifier upSprite = page <= 0 ? BookboundSprites.TAB_SCROLL_UP_DISABLED
+				: (upRect.contains(mouseX, mouseY) ? BookboundSprites.TAB_SCROLL_UP_HIGHLIGHTED : BookboundSprites.TAB_SCROLL_UP);
+			BookboundSprites.draw(graphics, upSprite, upRect);
+
 			Rect downRect = downArrowRect(layout, window, startY);
-			if (page < maxPage) {
-				Identifier downSprite = downRect.contains(mouseX, mouseY)
-					? BookboundSprites.TAB_SCROLL_DOWN_HIGHLIGHTED
-					: BookboundSprites.TAB_SCROLL_DOWN;
-				BookboundSprites.draw(graphics, downSprite, downRect);
-			}
+			Identifier downSprite = page >= maxPage ? BookboundSprites.TAB_SCROLL_DOWN_DISABLED
+				: (downRect.contains(mouseX, mouseY) ? BookboundSprites.TAB_SCROLL_DOWN_HIGHLIGHTED : BookboundSprites.TAB_SCROLL_DOWN);
+			BookboundSprites.draw(graphics, downSprite, downRect);
 		}
 
 		SideTab hoveredTab = null;
