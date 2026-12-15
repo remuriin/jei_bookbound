@@ -5,10 +5,13 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.ingredients.IIngredientSupplier;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IIngredientManager;
+import mezz.jei.api.runtime.IIngredientVisibility;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -53,7 +56,11 @@ public final class CategoryResolver {
 			.orElse(false);
 	}
 
-	public void rebuild(IIngredientManager ingredientManager, IRecipeManager recipeManager, BookboundConfig config) {
+	public void rebuild(IJeiRuntime runtime, BookboundConfig config) {
+		IIngredientManager ingredientManager = runtime.getIngredientManager();
+		IRecipeManager recipeManager = runtime.getRecipeManager();
+		IIngredientVisibility visibility = runtime.getJeiHelpers().getIngredientVisibility();
+		IFocusFactory focusFactory = runtime.getJeiHelpers().getFocusFactory();
 		this.tabs.clear();
 		this.itemToTabs.clear();
 
@@ -145,10 +152,11 @@ public final class CategoryResolver {
 			}
 		}
 
-		// 4. Assign every registered ItemStack ingredient
+		// 4. Assign every visible registered ItemStack ingredient
 		Map<String, SideTab> fallbackModTabs = new LinkedHashMap<>();
+		Map<String, List<ItemStack>> modTabVisibleItems = new HashMap<>();
 		for (ItemStack stack : ingredientManager.getAllIngredients(VanillaTypes.ITEM_STACK)) {
-			if (stack.isEmpty()) {
+			if (stack.isEmpty() || !visibility.isIngredientVisible(VanillaTypes.ITEM_STACK, stack)) {
 				continue;
 			}
 			Item item = stack.getItem();
@@ -178,6 +186,9 @@ public final class CategoryResolver {
 				Set<String> assignedModTabs = moddedItemTabs.get(item);
 				if (assignedModTabs != null && !assignedModTabs.isEmpty()) {
 					this.itemToTabs.put(item, assignedModTabs);
+					for (String tabId : assignedModTabs) {
+						modTabVisibleItems.computeIfAbsent(tabId, k -> new ArrayList<>()).add(stack);
+					}
 				} else {
 					String fallbackId = "mod:" + itemId.getNamespace() + ":default";
 					fallbackModTabs.computeIfAbsent(fallbackId, id -> new SideTab(
@@ -187,12 +198,39 @@ public final class CategoryResolver {
 						false
 					));
 					this.itemToTabs.put(item, Set.of(fallbackId));
+					modTabVisibleItems.computeIfAbsent(fallbackId, k -> new ArrayList<>()).add(stack);
 				}
 			}
 		}
 
-		this.tabs.addAll(moddedTabs.values());
-		this.tabs.addAll(fallbackModTabs.values());
+		// Only include modded tabs that have visible JEI items AND provide at least one recipe
+		addPopulatedModTabs(moddedTabs, modTabVisibleItems, recipeManager, focusFactory);
+		addPopulatedModTabs(fallbackModTabs, modTabVisibleItems, recipeManager, focusFactory);
+	}
+
+	private void addPopulatedModTabs(
+		Map<String, SideTab> candidates,
+		Map<String, List<ItemStack>> visibleItemsByTab,
+		IRecipeManager recipeManager,
+		IFocusFactory focusFactory
+	) {
+		for (Map.Entry<String, SideTab> entry : candidates.entrySet()) {
+			List<ItemStack> items = visibleItemsByTab.get(entry.getKey());
+			if (items == null || items.isEmpty()) continue;
+			if (hasAnyRecipe(recipeManager, focusFactory, items)) {
+				this.tabs.add(entry.getValue());
+			}
+		}
+	}
+
+	private static boolean hasAnyRecipe(IRecipeManager rm, IFocusFactory focusFactory, List<ItemStack> items) {
+		for (ItemStack stack : items) {
+			var focus = focusFactory.createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, stack);
+			if (rm.createRecipeCategoryLookup().limitFocus(List.of(focus)).get().findAny().isPresent()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static String classifyVanillaTab(
