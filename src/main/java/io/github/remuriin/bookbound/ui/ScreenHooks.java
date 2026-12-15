@@ -6,6 +6,7 @@ import io.github.remuriin.bookbound.core.Rect;
 import io.github.remuriin.bookbound.ui.widgets.PanelToggleButton;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
-import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 
 import java.util.List;
@@ -46,6 +46,15 @@ public final class ScreenHooks {
 		);
 		ScreenMouseEvents.allowMouseClick(screen).register((scr, event) ->
 			!panel.onMouseClicked(containerScreen, event)
+		);
+		ScreenMouseEvents.allowMouseScroll(screen).register((scr, mouseX, mouseY, horizontalAmount, verticalAmount) ->
+			!panel.onMouseScrolled(containerScreen, mouseX, mouseY, verticalAmount)
+		);
+		ScreenKeyboardEvents.allowKeyPress(screen).register((scr, event) ->
+			!panel.onKeyPressed(containerScreen, event)
+		);
+		ScreenKeyboardEvents.allowCharType(screen).register((scr, event) ->
+			!panel.onCharTyped(containerScreen, event)
 		);
 		ScreenEvents.remove(screen).register(panel::detach);
 	}
