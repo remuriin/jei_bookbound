@@ -1,6 +1,8 @@
 package io.github.remuriin.bookbound.ui;
 
 import io.github.remuriin.bookbound.Bookbound;
+import io.github.remuriin.bookbound.config.BookboundConfig;
+import io.github.remuriin.bookbound.core.Rect;
 import io.github.remuriin.bookbound.ui.widgets.PanelToggleButton;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -35,22 +37,43 @@ public final class ScreenHooks {
 		}
 
 		BookboundPanel panel = Bookbound.get().panel();
-		panel.attach(containerScreen);
+		panel.attach(containerScreen, collectExclusionAreas(containerScreen, panel));
 
 		installToggleButton(containerScreen);
 
 		ScreenEvents.afterExtract(screen).register((scr, graphics, mouseX, mouseY, tickDelta) ->
-			panel.extract(graphics, mouseX, mouseY, tickDelta)
+			panel.extract(containerScreen, graphics, mouseX, mouseY, tickDelta)
 		);
 		ScreenMouseEvents.allowMouseClick(screen).register((scr, event) ->
-			!panel.onMouseClicked(event)
+			!panel.onMouseClicked(containerScreen, event)
 		);
+		ScreenEvents.remove(screen).register(panel::detach);
+	}
+
+	private static List<Rect> collectExclusionAreas(AbstractContainerScreen<?> screen, BookboundPanel panel) {
+		return Bookbound.get().runtime()
+			.map(IJeiRuntime::getScreenHelper)
+			.map(helper -> helper.getGuiExclusionAreas(screen)
+				.filter(r -> !isOwnArea(r, panel))
+				.map(r -> new Rect(r.getX(), r.getY(), r.getWidth(), r.getHeight()))
+				.toList()
+			)
+			.orElse(List.of());
+	}
+
+	private static boolean isOwnArea(net.minecraft.client.renderer.Rect2i rect, BookboundPanel panel) {
+		for (net.minecraft.client.renderer.Rect2i own : panel.getExtraGuiAreas()) {
+			if (own.getX() == rect.getX()
+				&& own.getY() == rect.getY()
+				&& own.getWidth() == rect.getWidth()
+				&& own.getHeight() == rect.getHeight()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static boolean isSupportedScreen(AbstractContainerScreen<?> screen) {
-		if (screen instanceof CreativeModeInventoryScreen) {
-			return true;
-		}
 		return Bookbound.get().runtime()
 			.map(IJeiRuntime::getScreenHelper)
 			.flatMap(helper -> helper.getGuiProperties(screen))
@@ -60,10 +83,11 @@ public final class ScreenHooks {
 
 	private static void installToggleButton(AbstractContainerScreen<?> screen) {
 		List<AbstractWidget> widgets = Screens.getWidgets(screen);
+		BookboundConfig config = Bookbound.get().config();
 		int buttonX;
 		int buttonY;
 
-		if (screen instanceof AbstractRecipeBookScreen<?> recipeScreen) {
+		if (screen instanceof AbstractRecipeBookScreen<?> recipeScreen && config.replaceVanillaRecipeButton) {
 			if (recipeScreen.recipeBookComponent.isVisible()) {
 				recipeScreen.recipeBookComponent.setVisible(false);
 			}

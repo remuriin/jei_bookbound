@@ -1,5 +1,6 @@
 package io.github.remuriin.bookbound;
 
+import io.github.remuriin.bookbound.config.BookboundConfig;
 import io.github.remuriin.bookbound.ui.BookboundPanel;
 import io.github.remuriin.bookbound.ui.ScreenHooks;
 import mezz.jei.api.registration.IRuntimeRegistration;
@@ -16,11 +17,13 @@ public final class Bookbound {
 
 	private static final Bookbound INSTANCE = new Bookbound();
 
+	private BookboundConfig config = new BookboundConfig();
 	private final BookboundPanel panel = new BookboundPanel();
 	private IRuntimeRegistration runtimeRegistration;
 	private IJeiRuntime runtime;
 	private boolean panelOpen = false;
 	private boolean hooksRegistered = false;
+	private boolean clientInitialized = false;
 
 	private Bookbound() {
 	}
@@ -35,6 +38,11 @@ public final class Bookbound {
 
 	public void onClientInit() {
 		LOGGER.info("Initializing JEI Bookbound");
+		this.config = BookboundConfig.load();
+		this.clientInitialized = true;
+		if (this.config.rememberOpenState) {
+			this.panelOpen = this.config.lastPanelOpen;
+		}
 		if (!this.hooksRegistered) {
 			ScreenHooks.register();
 			this.hooksRegistered = true;
@@ -59,6 +67,10 @@ public final class Bookbound {
 		this.runtimeRegistration = null;
 	}
 
+	public BookboundConfig config() {
+		return this.config;
+	}
+
 	public BookboundPanel panel() {
 		return this.panel;
 	}
@@ -77,9 +89,13 @@ public final class Bookbound {
 
 	public void setPanelOpen(boolean open) {
 		this.panelOpen = open;
+		if (this.clientInitialized && this.config.rememberOpenState) {
+			this.config.lastPanelOpen = open;
+			this.config.save();
+		}
 	}
 
 	public void togglePanel() {
-		this.panelOpen = !this.panelOpen;
+		this.setPanelOpen(!this.panelOpen);
 	}
 }
