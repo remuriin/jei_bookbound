@@ -6,3 +6,6 @@ accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScr
 accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageWidth I
 accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageHeight I
 accessible field net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen recipeBookComponent Lnet/minecraft/client/gui/screens/recipebook/RecipeBookComponent;
+accessible method net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen getRecipeBookButtonPosition ()Lnet/minecraft/client/gui/navigation/ScreenPosition;
+accessible method net/minecraft/client/gui/screens/recipebook/RecipeBookComponent setVisible (Z)V
+accessible field net/minecraft/client/gui/components/ImageButton sprites Lnet/minecraft/client/gui/components/WidgetSprites;

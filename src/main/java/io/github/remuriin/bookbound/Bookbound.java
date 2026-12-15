@@ -1,5 +1,7 @@
 package io.github.remuriin.bookbound;
 
+import io.github.remuriin.bookbound.ui.BookboundPanel;
+import io.github.remuriin.bookbound.ui.ScreenHooks;
 import mezz.jei.api.registration.IRuntimeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.Identifier;
@@ -14,9 +16,11 @@ public final class Bookbound {
 
 	private static final Bookbound INSTANCE = new Bookbound();
 
+	private final BookboundPanel panel = new BookboundPanel();
 	private IRuntimeRegistration runtimeRegistration;
 	private IJeiRuntime runtime;
 	private boolean panelOpen = false;
+	private boolean hooksRegistered = false;
 
 	private Bookbound() {
 	}
@@ -31,6 +35,10 @@ public final class Bookbound {
 
 	public void onClientInit() {
 		LOGGER.info("Initializing JEI Bookbound");
+		if (!this.hooksRegistered) {
+			ScreenHooks.register();
+			this.hooksRegistered = true;
+		}
 	}
 
 	public void start(IRuntimeRegistration registration) {
@@ -49,6 +57,10 @@ public final class Bookbound {
 	public void stop() {
 		this.runtime = null;
 		this.runtimeRegistration = null;
+	}
+
+	public BookboundPanel panel() {
+		return this.panel;
 	}
 
 	public Optional<IJeiRuntime> runtime() {
