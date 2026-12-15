@@ -8,6 +8,7 @@ import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.Rect;
 import io.github.remuriin.bookbound.core.SideTab;
 import io.github.remuriin.bookbound.jei.JeiInternals;
+import io.github.remuriin.bookbound.ui.widgets.HistoryList;
 import io.github.remuriin.bookbound.ui.widgets.ItemGrid;
 import io.github.remuriin.bookbound.ui.widgets.RecipeView;
 import io.github.remuriin.bookbound.ui.widgets.SearchBar;
@@ -42,6 +43,7 @@ public final class BookboundPanel {
 	private final SearchBar searchBar = new SearchBar(query -> Bookbound.get().updateSearchQuery(query));
 	private final ItemGrid itemGrid = new ItemGrid();
 	private final RecipeView recipeView = new RecipeView();
+	private final HistoryList historyList = new HistoryList();
 
 	private AbstractContainerScreen<?> attachedScreen;
 	private PanelLayout layout;
@@ -79,6 +81,10 @@ public final class BookboundPanel {
 
 	public PanelLayout layout() {
 		return this.layout;
+	}
+
+	public AbstractContainerScreen<?> attachedScreen() {
+		return this.attachedScreen;
 	}
 
 	public boolean isBlockingMouse(AbstractContainerScreen<?> screen, double mouseX, double mouseY) {
@@ -126,6 +132,9 @@ public final class BookboundPanel {
 		}
 		if (state.isRecipeContext()) {
 			return this.recipeView.getIngredientUnderMouse(mouseX, mouseY);
+		}
+		if (state.context() == PanelState.Context.HISTORY) {
+			return this.historyList.getIngredientAt(this.layout, state, Bookbound.get().lookupHistory().entries(), mouseX, mouseY);
 		}
 		return Optional.empty();
 	}
@@ -192,14 +201,7 @@ public final class BookboundPanel {
 		} else if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
 			this.recipeView.extract(screen, graphics, l, state, bookbound.methodTabs(), bookbound.runtime().get(), mouseX, mouseY);
 		} else if (state.context() == PanelState.Context.HISTORY) {
-			// Full MRU History list wired in P4
-			graphics.centeredText(
-				Minecraft.getInstance().font,
-				Component.translatable("jei_bookbound.tab.history"),
-				l.body().centerX(),
-				l.body().y() + 15,
-				0xFFFFFFFF
-			);
+			this.historyList.extract(graphics, l, state, bookbound.lookupHistory().entries(), mouseX, mouseY);
 		}
 
 		// 5. Bottom row (floating wrench + bookmark on left, boxed history tab on right)
@@ -320,6 +322,10 @@ public final class BookboundPanel {
 			if (this.recipeView.onMouseClicked(screen, event, l, state, bookbound.methodTabs(), bookbound.runtime().get())) {
 				return true;
 			}
+		} else if (state.context() == PanelState.Context.HISTORY) {
+			if (this.historyList.onMouseClicked(event, l, state, bookbound.lookupHistory().entries())) {
+				return true;
+			}
 		}
 
 		return this.isBlockingMouse(screen, mx, my);
@@ -348,6 +354,9 @@ public final class BookboundPanel {
 		}
 		if (state.isRecipeContext()) {
 			return this.recipeView.onMouseScrolled(mouseX, mouseY, scrollY, l, state, bookbound.methodTabs());
+		}
+		if (state.context() == PanelState.Context.HISTORY) {
+			return this.historyList.onMouseScrolled(mouseX, mouseY, scrollY, l, state, bookbound.lookupHistory().entries());
 		}
 		return false;
 	}

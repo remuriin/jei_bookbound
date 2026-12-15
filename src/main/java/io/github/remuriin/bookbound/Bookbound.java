@@ -2,6 +2,8 @@ package io.github.remuriin.bookbound;
 
 import io.github.remuriin.bookbound.config.BookboundConfig;
 import io.github.remuriin.bookbound.core.CategoryResolver;
+import io.github.remuriin.bookbound.core.CraftabilityService;
+import io.github.remuriin.bookbound.core.LookupHistory;
 import io.github.remuriin.bookbound.core.MethodTabs;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.SideTab;
@@ -9,13 +11,20 @@ import io.github.remuriin.bookbound.jei.IngredientSearchBackend;
 import io.github.remuriin.bookbound.jei.JeiInternals;
 import io.github.remuriin.bookbound.ui.BookboundPanel;
 import io.github.remuriin.bookbound.ui.ScreenHooks;
+import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.registration.IRuntimeRegistration;
+import mezz.jei.api.runtime.IBookmarkManager;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,11 +42,14 @@ public final class Bookbound {
 	private final PanelState state = new PanelState();
 	private final CategoryResolver categoryResolver = new CategoryResolver();
 	private final MethodTabs methodTabs = new MethodTabs();
+	private final CraftabilityService craftability = new CraftabilityService();
+	private final LookupHistory<ITypedIngredient<?>> lookupHistory = new LookupHistory<>(100);
 	private final BookboundPanel panel = new BookboundPanel();
 
 	private IRuntimeRegistration runtimeRegistration;
 	private IJeiRuntime runtime;
 	private IngredientSearchBackend searchBackend;
+	private IBookmarkManager bookmarkManager;
 
 	private boolean panelOpen = false;
 	private boolean hooksRegistered = false;
@@ -71,20 +83,26 @@ public final class Bookbound {
 		this.runtimeRegistration = registration;
 		this.searchBackend = JeiInternals.createSearchBackend(registration);
 		this.searchBackend.setFilterText(this.state.searchQuery());
+		this.bookmarkManager = JeiInternals.createBookmarkManager(registration);
+		this.lookupHistory.setMaxSize(this.config.historySize);
 		registration.setIngredientFilter(this.searchBackend);
+		registration.setBookmarkManager(this.bookmarkManager);
 	}
 
 	public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
 		this.runtime = jeiRuntime;
+		this.craftability.invalidate();
 		this.categoryResolver.rebuild(
 			jeiRuntime.getIngredientManager(),
 			jeiRuntime.getRecipeManager(),
 			this.config
 		);
+		restoreHistory(jeiRuntime);
 		LOGGER.info("JEI Bookbound attached to JEI runtime ({} side tabs)", this.categoryResolver.tabs().size());
 	}
 
 	public void onRuntimeRefreshed() {
+		this.craftability.invalidate();
 		if (this.runtime != null) {
 			this.categoryResolver.rebuild(
 				this.runtime.getIngredientManager(),
@@ -98,9 +116,12 @@ public final class Bookbound {
 	}
 
 	public void stop() {
+		this.lookupHistory.saveKeys();
 		this.runtime = null;
 		this.runtimeRegistration = null;
 		this.searchBackend = null;
+		this.bookmarkManager = null;
+		this.craftability.invalidate();
 	}
 
 	public BookboundConfig config() {
@@ -150,34 +171,37 @@ public final class Bookbound {
 	}
 
 	public List<ITypedIngredient<?>> getDisplayedGridIngredients() {
-		if (this.searchBackend == null) {
-			return List.of();
-		}
+		if (this.searchBackend == null) return List.of();
 		List<ITypedIngredient<?>> matches = this.searchBackend.getMatchingIngredients();
 		String activeTab = this.state.sideTabId();
-		if (PanelState.TAB_ALL.equals(activeTab)) {
-			return matches;
-		}
+		boolean filterTab = !PanelState.TAB_ALL.equals(activeTab);
+		boolean filterBookmarks = this.state.bookmarksOnly() && this.bookmarkManager != null;
+		boolean filterCraftables = this.state.craftablesOnly() && this.runtime != null;
+		if (!filterTab && !filterBookmarks && !filterCraftables) return matches;
+
 		List<ITypedIngredient<?>> filtered = new ArrayList<>();
 		for (ITypedIngredient<?> typed : matches) {
-			if (this.categoryResolver.matchesTab(typed, activeTab)) {
-				filtered.add(typed);
-			}
+			if (filterTab && !this.categoryResolver.matchesTab(typed, activeTab)) continue;
+			if (filterBookmarks && !this.bookmarkManager.contains(typed)) continue;
+			if (filterCraftables && !isCraftableForDisplay(typed)) continue;
+			filtered.add(typed);
 		}
 		return filtered;
 	}
 
 	public boolean isCraftableForDisplay(ITypedIngredient<?> ingredient) {
-		// Wired to CraftabilityService in P4
-		return true;
+		if (this.runtime == null) return true;
+		return this.craftability.isCraftable(ingredient, this.panel.attachedScreen(), this.runtime);
 	}
 
-	public MethodTabs methodTabs() {
-		return this.methodTabs;
-	}
+	public CraftabilityService craftability() { return this.craftability; }
+	public LookupHistory<ITypedIngredient<?>> lookupHistory() { return this.lookupHistory; }
+	public IBookmarkManager bookmarkManager() { return this.bookmarkManager; }
+	public MethodTabs methodTabs() { return this.methodTabs; }
 
 	public void openRecipe(ITypedIngredient<?> ingredient) {
 		if (ingredient == null) return;
+		recordHistory(ingredient);
 		this.setPanelOpen(true);
 		this.state.openRecipe(ingredient);
 		if (this.runtime != null) {
@@ -188,6 +212,7 @@ public final class Bookbound {
 
 	public void openUses(ITypedIngredient<?> ingredient) {
 		if (ingredient == null) return;
+		recordHistory(ingredient);
 		this.setPanelOpen(true);
 		this.state.openUses(ingredient);
 		if (this.runtime != null) {
@@ -197,16 +222,58 @@ public final class Bookbound {
 	}
 
 	public void toggleBookmark(ITypedIngredient<?> ingredient) {
-		// Wired to Bookmark service in P4
+		if (this.bookmarkManager == null || ingredient == null) return;
+		if (this.bookmarkManager.contains(ingredient)) {
+			this.bookmarkManager.remove(ingredient);
+		} else {
+			this.bookmarkManager.add(ingredient);
+		}
 	}
 
 	public <R> boolean isRecipeBookmarked(IRecipeType<R> type, R recipe) {
-		// Wired to Bookmark service in P4
-		return false;
+		return this.bookmarkManager != null && this.bookmarkManager.contains(type, recipe);
 	}
 
 	public <R> void toggleRecipeBookmark(IRecipeType<R> type, R recipe) {
-		// Wired to Bookmark service in P4
+		if (this.bookmarkManager == null) return;
+		if (this.bookmarkManager.contains(type, recipe)) {
+			this.bookmarkManager.remove(type, recipe);
+		} else {
+			this.bookmarkManager.add(type, recipe);
+		}
+		this.methodTabs.invalidateLayouts();
+	}
+
+	private void recordHistory(ITypedIngredient<?> ingredient) {
+		String key = historyKeyOf(ingredient);
+		if (key != null) {
+			this.lookupHistory.record(key, ingredient);
+			this.lookupHistory.saveKeys();
+		}
+	}
+
+	private <V> String historyKeyOf(ITypedIngredient<V> typed) {
+		if (typed.getItemStack().isPresent()) {
+			return BuiltInRegistries.ITEM.getKey(typed.getItemStack().get().getItem()).toString();
+		}
+		if (this.runtime == null) return null;
+		IIngredientHelper<V> helper = this.runtime.getIngredientManager().getIngredientHelper(typed.getType());
+		return typed.getType().getUid() + "|" + helper.getUid(typed, UidContext.Ingredient);
+	}
+
+	private void restoreHistory(IJeiRuntime rt) {
+		this.lookupHistory.clear();
+		List<String> keys = LookupHistory.loadSavedKeys();
+		for (int i = keys.size() - 1; i >= 0; i--) {
+			String key = keys.get(i);
+			if (key.contains("|")) continue;
+			Identifier id = Identifier.tryParse(key);
+			if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) continue;
+			Item item = BuiltInRegistries.ITEM.getValue(id);
+			rt.getIngredientManager()
+				.createTypedIngredient(VanillaTypes.ITEM_STACK, new ItemStack(item), false)
+				.ifPresent(typed -> this.lookupHistory.record(key, typed));
+		}
 	}
 
 	public boolean isPanelOpen() {
