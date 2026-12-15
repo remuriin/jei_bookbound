@@ -249,7 +249,12 @@ public final class PanelState {
 	}
 
 	public void setSideTabPage(int page, int totalTabs) {
-		int maxPage = Math.max(0, (Math.max(1, totalTabs) - 1) / SIDE_TAB_WINDOW);
+		setSideTabPage(page, totalTabs, SIDE_TAB_WINDOW);
+	}
+
+	public void setSideTabPage(int page, int totalTabs, int window) {
+		int safeWindow = Math.max(1, window);
+		int maxPage = Math.max(0, (Math.max(1, totalTabs) - 1) / safeWindow);
 		this.sideTabPage = Math.max(0, Math.min(maxPage, page));
 	}
 
