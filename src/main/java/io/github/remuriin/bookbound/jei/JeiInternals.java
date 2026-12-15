@@ -1,11 +1,18 @@
 package io.github.remuriin.bookbound.jei;
 
+import com.mojang.serialization.Codec;
 import io.github.remuriin.bookbound.Bookbound;
 import io.github.remuriin.bookbound.jei.fallback.ApiSearch;
+import io.github.remuriin.bookbound.jei.fallback.SimpleBookmarkStore;
+import mezz.jei.api.helpers.ICodecHelper;
+import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.helpers.IJeiHelpers;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.IFocusFactory;
+import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.registration.IRuntimeRegistration;
+import mezz.jei.api.runtime.IBookmarkManager;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.common.Internal;
 import mezz.jei.common.config.GiveMode;
@@ -15,6 +22,13 @@ import mezz.jei.common.config.IClientToggleState;
 import mezz.jei.common.config.IIngredientFilterConfig;
 import mezz.jei.common.network.IConnectionToServer;
 import mezz.jei.common.network.packets.PacketGiveItemStack;
+import mezz.jei.common.transfer.RecipeTransferService;
+import mezz.jei.gui.bookmarks.BookmarkCodec;
+import mezz.jei.gui.bookmarks.BookmarkFactory;
+import mezz.jei.gui.bookmarks.BookmarkList;
+import mezz.jei.gui.bookmarks.BookmarkManager;
+import mezz.jei.gui.bookmarks.IBookmark;
+import mezz.jei.gui.config.IBookmarkConfig;
 import mezz.jei.gui.config.IngredientTypeSortingConfig;
 import mezz.jei.gui.config.JeiGuiSortingConfigData;
 import mezz.jei.gui.config.JeiGuiSortingConfigRegistration;
@@ -25,8 +39,10 @@ import mezz.jei.gui.ingredients.IngredientFilter;
 import mezz.jei.gui.ingredients.IngredientListElementFactory;
 import mezz.jei.gui.ingredients.IngredientSorter;
 import mezz.jei.gui.overlay.elements.IElement;
+import mezz.jei.gui.startup.GuiConfigData;
 import mezz.jei.gui.util.CheatModeUtil;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -135,6 +151,36 @@ public final class JeiInternals {
 				return filter.getFilteredIngredients(ingredientType);
 			}
 		};
+	}
+
+	public static IBookmarkManager createBookmarkManager(IRuntimeRegistration registration) {
+		if (!degraded) {
+			try {
+				Minecraft mc = Minecraft.getInstance();
+				RegistryAccess registryAccess = mc.level != null ? mc.level.registryAccess() : RegistryAccess.EMPTY;
+				IJeiHelpers helpers = registration.getJeiHelpers();
+				ICodecHelper codecHelper = helpers.getCodecHelper();
+				IGuiHelper guiHelper = helpers.getGuiHelper();
+				IFocusFactory focusFactory = helpers.getFocusFactory();
+				IIngredientManager im = registration.getIngredientManager();
+				IRecipeManager rm = registration.getRecipeManager();
+				IClientConfig clientConfig = Internal.getClientConfigs().getClientConfig();
+				RecipeTransferService transferService = new RecipeTransferService(registration.getRecipeTransferManager());
+
+				GuiConfigData configData = GuiConfigData.create(JeiGuiSortingConfigRegistration.get());
+				IBookmarkConfig bookmarkConfig = configData.bookmarkConfig();
+				BookmarkFactory factory = new BookmarkFactory(codecHelper, registryAccess, im);
+				Codec<IBookmark> codec = BookmarkCodec.create(codecHelper, im, rm, transferService, factory).codec();
+
+				BookmarkList list = new BookmarkList(rm, focusFactory, im, registryAccess, bookmarkConfig, clientConfig, guiHelper, codecHelper, factory, codec);
+				bookmarkConfig.loadBookmarks(rm, focusFactory, guiHelper, im, registryAccess, list, codecHelper, codec);
+				return new BookmarkManager(list, factory, rm, focusFactory, im, transferService);
+			} catch (Throwable t) {
+				degraded = true;
+				Bookbound.LOGGER.warn("JEI internal BookmarkManager unavailable; using SimpleBookmarkStore fallback", t);
+			}
+		}
+		return new SimpleBookmarkStore(registration.getIngredientManager());
 	}
 
 	public static boolean isCheatModeEnabled() {
