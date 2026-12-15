@@ -9,8 +9,10 @@ import io.github.remuriin.bookbound.core.Rect;
 import io.github.remuriin.bookbound.core.SideTab;
 import io.github.remuriin.bookbound.jei.JeiInternals;
 import io.github.remuriin.bookbound.ui.widgets.ItemGrid;
+import io.github.remuriin.bookbound.ui.widgets.RecipeView;
 import io.github.remuriin.bookbound.ui.widgets.SearchBar;
 import io.github.remuriin.bookbound.ui.widgets.SideTabStrip;
+import io.github.remuriin.bookbound.ui.widgets.TopTabStrip;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IClickableIngredient;
@@ -36,8 +38,10 @@ import java.util.Optional;
 
 public final class BookboundPanel {
 	private final SideTabStrip sideTabStrip = new SideTabStrip();
+	private final TopTabStrip topTabStrip = new TopTabStrip();
 	private final SearchBar searchBar = new SearchBar(query -> Bookbound.get().updateSearchQuery(query));
 	private final ItemGrid itemGrid = new ItemGrid();
+	private final RecipeView recipeView = new RecipeView();
 
 	private AbstractContainerScreen<?> attachedScreen;
 	private PanelLayout layout;
@@ -120,7 +124,18 @@ public final class BookboundPanel {
 				mouseY
 			);
 		}
+		if (state.isRecipeContext()) {
+			return this.recipeView.getIngredientUnderMouse(mouseX, mouseY);
+		}
 		return Optional.empty();
+	}
+
+	public RecipeView recipeView() {
+		return this.recipeView;
+	}
+
+	public ItemGrid itemGrid() {
+		return this.itemGrid;
 	}
 
 	public void extract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
@@ -136,8 +151,19 @@ public final class BookboundPanel {
 		PanelLayout l = this.layout;
 		List<SideTab> sideTabs = bookbound.visibleSideTabs();
 
-		// 1. Side category tabs (behind/joining left edge of panel body)
+		// 1. Side category tabs & Top crafting-method tabs (behind/joining panel body)
 		this.sideTabStrip.extract(graphics, l, state, sideTabs, mouseX, mouseY);
+		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			this.topTabStrip.extract(
+				graphics,
+				l,
+				state,
+				bookbound.methodTabs().categories(),
+				bookbound.runtime().get().getRecipeManager(),
+				mouseX,
+				mouseY
+			);
+		}
 
 		// 2. Main nine-slice panel body
 		BookboundSprites.draw(graphics, BookboundSprites.PANEL_BACKGROUND, l.body());
@@ -163,9 +189,8 @@ public final class BookboundPanel {
 		if (state.context() == PanelState.Context.ITEM_GRID) {
 			List<ITypedIngredient<?>> items = bookbound.getDisplayedGridIngredients();
 			this.itemGrid.extract(graphics, l, state, items, mouseX, mouseY);
-		} else if (state.isRecipeContext()) {
-			// Full Recipe & Uses cards wired in P3
-			drawRecipeContextPlaceholder(graphics, l, state);
+		} else if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			this.recipeView.extract(screen, graphics, l, state, bookbound.methodTabs(), bookbound.runtime().get(), mouseX, mouseY);
 		} else if (state.context() == PanelState.Context.HISTORY) {
 			// Full MRU History list wired in P4
 			graphics.centeredText(
@@ -179,18 +204,6 @@ public final class BookboundPanel {
 
 		// 5. Bottom row (floating wrench + bookmark on left, boxed history tab on right)
 		drawBottomRow(graphics, l, state, mouseX, mouseY);
-	}
-
-	private static void drawRecipeContextPlaceholder(GuiGraphicsExtractor graphics, PanelLayout l, PanelState state) {
-		BookboundSprites.draw(graphics, BookboundSprites.HEADER_BAR, l.methodHeader());
-		String label = state.context() == PanelState.Context.USES_VIEW ? "Uses" : "Recipes";
-		graphics.centeredText(
-			Minecraft.getInstance().font,
-			label,
-			l.methodHeader().centerX(),
-			l.methodHeader().y() + 3,
-			0xFFFFFFFF
-		);
 	}
 
 	private static void drawBottomRow(
@@ -265,6 +278,16 @@ public final class BookboundPanel {
 			return true;
 		}
 
+		// Top method tabs
+		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			if (this.topTabStrip.onMouseClicked(event, l, state, bookbound.methodTabs().categories(), idx -> {
+				state.selectMethodTab(idx, bookbound.methodTabs().categories().size());
+				bookbound.methodTabs().rebuildActiveCategory(bookbound.runtime().get(), state, screen);
+			})) {
+				return true;
+			}
+		}
+
 		// Side tabs
 		if (this.sideTabStrip.onMouseClicked(event, l, state, bookbound.visibleSideTabs(), state::selectSideTab)) {
 			return true;
@@ -278,6 +301,7 @@ public final class BookboundPanel {
 			}
 			if (l.bookmarkToggle().contains(mx, my)) {
 				state.toggleBookmarksOnly();
+				bookbound.methodTabs().invalidateLayouts();
 				return true;
 			}
 			if (l.historyTab().contains(mx, my)) {
@@ -290,6 +314,10 @@ public final class BookboundPanel {
 		// Content box
 		if (state.context() == PanelState.Context.ITEM_GRID) {
 			if (this.itemGrid.onMouseClicked(event, l, state, bookbound.getDisplayedGridIngredients())) {
+				return true;
+			}
+		} else if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			if (this.recipeView.onMouseClicked(screen, event, l, state, bookbound.methodTabs(), bookbound.runtime().get())) {
 				return true;
 			}
 		}
@@ -317,6 +345,9 @@ public final class BookboundPanel {
 				state,
 				bookbound.getDisplayedGridIngredients()
 			);
+		}
+		if (state.isRecipeContext()) {
+			return this.recipeView.onMouseScrolled(mouseX, mouseY, scrollY, l, state, bookbound.methodTabs());
 		}
 		return false;
 	}

@@ -2,6 +2,7 @@ package io.github.remuriin.bookbound;
 
 import io.github.remuriin.bookbound.config.BookboundConfig;
 import io.github.remuriin.bookbound.core.CategoryResolver;
+import io.github.remuriin.bookbound.core.MethodTabs;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.SideTab;
 import io.github.remuriin.bookbound.jei.IngredientSearchBackend;
@@ -9,6 +10,9 @@ import io.github.remuriin.bookbound.jei.JeiInternals;
 import io.github.remuriin.bookbound.ui.BookboundPanel;
 import io.github.remuriin.bookbound.ui.ScreenHooks;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.IFocus;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.registration.IRuntimeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.Identifier;
@@ -28,6 +32,7 @@ public final class Bookbound {
 	private BookboundConfig config = new BookboundConfig();
 	private final PanelState state = new PanelState();
 	private final CategoryResolver categoryResolver = new CategoryResolver();
+	private final MethodTabs methodTabs = new MethodTabs();
 	private final BookboundPanel panel = new BookboundPanel();
 
 	private IRuntimeRegistration runtimeRegistration;
@@ -167,23 +172,40 @@ public final class Bookbound {
 		return true;
 	}
 
+	public MethodTabs methodTabs() {
+		return this.methodTabs;
+	}
+
 	public void openRecipe(ITypedIngredient<?> ingredient) {
-		if (ingredient == null) {
-			return;
-		}
+		if (ingredient == null) return;
 		this.setPanelOpen(true);
 		this.state.openRecipe(ingredient);
+		if (this.runtime != null) {
+			List<IFocus<?>> focuses = MethodTabs.singleFocus(this.runtime, ingredient, RecipeIngredientRole.OUTPUT);
+			this.methodTabs.showFocuses(this.runtime, focuses, this.state);
+		}
 	}
 
 	public void openUses(ITypedIngredient<?> ingredient) {
-		if (ingredient == null) {
-			return;
-		}
+		if (ingredient == null) return;
 		this.setPanelOpen(true);
 		this.state.openUses(ingredient);
+		if (this.runtime != null) {
+			List<IFocus<?>> focuses = MethodTabs.singleFocus(this.runtime, ingredient, RecipeIngredientRole.INPUT);
+			this.methodTabs.showFocuses(this.runtime, focuses, this.state);
+		}
 	}
 
 	public void toggleBookmark(ITypedIngredient<?> ingredient) {
+		// Wired to Bookmark service in P4
+	}
+
+	public <R> boolean isRecipeBookmarked(IRecipeType<R> type, R recipe) {
+		// Wired to Bookmark service in P4
+		return false;
+	}
+
+	public <R> void toggleRecipeBookmark(IRecipeType<R> type, R recipe) {
 		// Wired to Bookmark service in P4
 	}
 
