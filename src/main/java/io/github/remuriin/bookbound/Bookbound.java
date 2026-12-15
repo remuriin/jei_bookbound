@@ -58,6 +58,7 @@ public final class Bookbound {
 	private IJeiRuntime runtime;
 	private IngredientSearchBackend searchBackend;
 	private IBookmarkManager bookmarkManager;
+	private Runnable overlayListenerRemoval = () -> {};
 
 	private boolean panelOpen = false;
 	private boolean hooksRegistered = false;
@@ -106,6 +107,14 @@ public final class Bookbound {
 			this.bookmarkOverlayBridge,
 			this.bookmarkManager
 		));
+		this.overlayListenerRemoval.run();
+		this.overlayListenerRemoval = JeiInternals.addOverlayToggleListener(enabled -> {
+			this.togglePanel();
+			net.minecraft.client.gui.screens.Screen current = net.minecraft.client.Minecraft.getInstance().gui.screen();
+			if (current instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs) {
+				cs.init(cs.width, cs.height);
+			}
+		});
 	}
 
 	public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
@@ -135,6 +144,8 @@ public final class Bookbound {
 	}
 
 	public void stop() {
+		this.overlayListenerRemoval.run();
+		this.overlayListenerRemoval = () -> {};
 		this.lookupHistory.saveKeys();
 		this.runtime = null;
 		this.runtimeRegistration = null;
