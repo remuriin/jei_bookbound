@@ -23,11 +23,21 @@ public final class SideTabStrip {
 	private static final int ARROW_WIDTH = 17;
 	private static final int ARROW_HEIGHT = 11;
 
-	public int visibleWindowSize(PanelLayout layout, PanelState state) {
-		if (state.isRecipeContext() && layout.body().height() < 215) {
-			return 4;
+	private record LayoutMetrics(int window, boolean hasPaging, int startY) {
+	}
+
+	private static LayoutMetrics metrics(PanelLayout layout, PanelState state, int tabCount) {
+		int bodyY = layout.body().y();
+		int bottomLimit = state.isRecipeContext()
+			? layout.sortToggleTab().y() - 3
+			: layout.body().bottom() - 3;
+		int maxNoArrows = Math.max(1, (bottomLimit - (bodyY + 3) + 1) / TAB_PITCH);
+		if (tabCount <= maxNoArrows) {
+			return new LayoutMetrics(maxNoArrows, false, bodyY + 3);
 		}
-		return PanelState.SIDE_TAB_WINDOW;
+		int availWithArrows = (bottomLimit - ARROW_HEIGHT - 2) - (bodyY + 17);
+		int window = Math.max(1, (availWithArrows + 1) / TAB_PITCH);
+		return new LayoutMetrics(window, true, bodyY + 17);
 	}
 
 	public void extractUnselected(
@@ -53,15 +63,14 @@ public final class SideTabStrip {
 	) {
 		if (tabs.isEmpty()) return;
 
-		int window = visibleWindowSize(layout, state);
-		boolean hasPaging = tabs.size() > window;
-		int maxPage = Math.max(0, (tabs.size() - 1) / window);
-		int page = Math.max(0, Math.min(maxPage, state.sideTabPage()));
+		LayoutMetrics m = metrics(layout, state, tabs.size());
+		int window = m.window();
+		boolean hasPaging = m.hasPaging();
+		int maxPage = hasPaging ? Math.max(0, (tabs.size() - 1) / window) : 0;
+		int page = hasPaging ? Math.max(0, Math.min(maxPage, state.sideTabPage())) : 0;
 
 		int bodyX = layout.body().x();
-		int bodyY = layout.body().y();
-
-		int startY = hasPaging ? bodyY + 17 : bodyY + 3;
+		int startY = m.startY();
 		int startIndex = page * window;
 		int endIndex = Math.min(tabs.size(), startIndex + window);
 
@@ -128,20 +137,21 @@ public final class SideTabStrip {
 		double mx = event.x();
 		double my = event.y();
 
-		int window = visibleWindowSize(layout, state);
-		boolean hasPaging = tabs.size() > window;
-		int maxPage = Math.max(0, (tabs.size() - 1) / window);
-		int page = Math.max(0, Math.min(maxPage, state.sideTabPage()));
-		int startY = hasPaging ? layout.body().y() + 17 : layout.body().y() + 3;
+		LayoutMetrics m = metrics(layout, state, tabs.size());
+		int window = m.window();
+		boolean hasPaging = m.hasPaging();
+		int maxPage = hasPaging ? Math.max(0, (tabs.size() - 1) / window) : 0;
+		int page = hasPaging ? Math.max(0, Math.min(maxPage, state.sideTabPage())) : 0;
+		int startY = m.startY();
 
 		if (hasPaging) {
 			if (page > 0 && upArrowRect(layout).contains(mx, my)) {
-				state.setSideTabPage(page - 1, tabs.size());
+				state.setSideTabPage(page - 1, tabs.size(), window);
 				BookboundSounds.playClick();
 				return true;
 			}
 			if (page < maxPage && downArrowRect(layout, window, startY).contains(mx, my)) {
-				state.setSideTabPage(page + 1, tabs.size());
+				state.setSideTabPage(page + 1, tabs.size(), window);
 				BookboundSounds.playClick();
 				return true;
 			}
@@ -178,14 +188,14 @@ public final class SideTabStrip {
 		if (!layout.sideTabsArea().contains(mouseX, mouseY)) {
 			return false;
 		}
-		int window = visibleWindowSize(layout, state);
-		if (tabs.size() <= window || scrollY == 0) {
+		LayoutMetrics m = metrics(layout, state, tabs.size());
+		if (!m.hasPaging() || scrollY == 0) {
 			return false;
 		}
-		int maxPage = Math.max(0, (tabs.size() - 1) / window);
+		int maxPage = Math.max(0, (tabs.size() - 1) / m.window());
 		int delta = scrollY > 0 ? -1 : 1;
 		int next = Math.max(0, Math.min(maxPage, state.sideTabPage() + delta));
-		state.setSideTabPage(next, tabs.size());
+		state.setSideTabPage(next, tabs.size(), m.window());
 		return true;
 	}
 
