@@ -6,6 +6,7 @@ import io.github.remuriin.bookbound.core.MethodTabs;
 import io.github.remuriin.bookbound.core.PanelLayout;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.Rect;
+import io.github.remuriin.bookbound.ui.BookboundSounds;
 import io.github.remuriin.bookbound.ui.BookboundSprites;
 import io.github.remuriin.bookbound.ui.IngredientTooltipHelper;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
@@ -195,11 +196,13 @@ public final class RecipeView {
 			// Method header ◀ / ▶
 			if (methodTabs.categories().size() > 1) {
 				if (headerLeftRect(l).contains(mx, my)) {
+					BookboundSounds.playClick();
 					state.cycleMethodTab(-1, methodTabs.categories().size());
 					methodTabs.rebuildActiveCategory(runtime, state, screen);
 					return true;
 				}
 				if (headerRightRect(l).contains(mx, my)) {
+					BookboundSounds.playClick();
 					state.cycleMethodTab(1, methodTabs.categories().size());
 					methodTabs.rebuildActiveCategory(runtime, state, screen);
 					return true;
@@ -208,11 +211,13 @@ public final class RecipeView {
 
 			// Sort toggles
 			if (sortCraftableRect(l).contains(mx, my)) {
+				BookboundSounds.playClick();
 				state.toggleSortCraftableFirst();
 				methodTabs.rebuildActiveCategory(runtime, state, screen);
 				return true;
 			}
 			if (sortBookmarksRect(l).contains(mx, my)) {
+				BookboundSounds.playClick();
 				state.toggleSortBookmarkedFirst();
 				methodTabs.rebuildActiveCategory(runtime, state, screen);
 				return true;
@@ -220,6 +225,7 @@ public final class RecipeView {
 
 			// Workstation selector
 			if (handleWorkstationClick(mx, my, l, state, methodTabs.workstations())) {
+				BookboundSounds.playClick();
 				return true;
 			}
 
@@ -227,10 +233,12 @@ public final class RecipeView {
 			int totalPages = pageCount(l, methodTabs);
 			int page = Math.max(0, Math.min(totalPages - 1, state.recipePage()));
 			if (page > 0 && ItemGrid.prevArrowRect(l).contains(mx, my)) {
+				BookboundSounds.playClick();
 				state.setRecipePage(page - 1, totalPages);
 				return true;
 			}
 			if (page < totalPages - 1 && ItemGrid.nextArrowRect(l).contains(mx, my)) {
+				BookboundSounds.playClick();
 				state.setRecipePage(page + 1, totalPages);
 				return true;
 			}
@@ -241,10 +249,12 @@ public final class RecipeView {
 		for (CardPlacement card : this.visibleCards) {
 			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 				if (card.plusBtn().contains(mx, my) && screen != null && player != null) {
+					BookboundSounds.playClick();
 					executeTransfer(runtime, screen, card.layout(), player, event.hasShiftDown());
 					return true;
 				}
 				if (card.bookmarkBtn().contains(mx, my)) {
+					BookboundSounds.playClick();
 					toggleBookmark(card.layout());
 					return true;
 				}
@@ -255,10 +265,12 @@ public final class RecipeView {
 					.flatMap(s -> s.slot().getDisplayedIngredient());
 				if (clicked.isPresent()) {
 					if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+						BookboundSounds.playClick();
 						Bookbound.get().openRecipe(clicked.get());
 						return true;
 					}
 					if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+						BookboundSounds.playClick();
 						Bookbound.get().openUses(clicked.get());
 						return true;
 					}
@@ -322,8 +334,8 @@ public final class RecipeView {
 		int maxPage = Math.max(0, (stations.size() - 1) / 3);
 		int page = Math.max(0, Math.min(maxPage, state.workstationPage()));
 		if (stations.size() > 3) {
-			if (page > 0) BookboundSprites.draw(g, BookboundSprites.WORKSTATION_ARROW_LEFT, box.x() + 4, box.y() + 4, 6, 9);
-			if (page < maxPage) BookboundSprites.draw(g, BookboundSprites.WORKSTATION_ARROW_RIGHT, box.right() - 10, box.y() + 4, 6, 9);
+			if (page > 0) BookboundSprites.draw(g, BookboundSprites.WORKSTATION_ARROW_LEFT, box.x() + 4, box.y() + 2, 6, 8);
+			if (page < maxPage) BookboundSprites.draw(g, BookboundSprites.WORKSTATION_ARROW_RIGHT, box.right() - 10, box.y() + 2, 6, 8);
 		}
 
 		ITypedIngredient<?> hovered = null;
@@ -331,12 +343,12 @@ public final class RecipeView {
 		int end = Math.min(stations.size(), start + 3);
 		for (int i = start; i < end; i++) {
 			int sx = box.x() + 12 + (i - start) * 16;
-			int sy = box.y() + 1;
+			int sy = box.y();
 			if (i == state.workstationIndex()) {
-				g.fill(sx, sy, sx + 16, sy + 16, 0x44FFFFFF);
+				g.fill(sx, sy, sx + 16, sy + 14, 0x44FFFFFF);
 			}
-			IngredientTooltipHelper.renderIngredient(g, stations.get(i), sx, sy);
-			if (mx >= sx && mx < sx + 16 && my >= sy && my < sy + 16) {
+			IngredientTooltipHelper.renderIngredient(g, stations.get(i), sx, sy - 1);
+			if (mx >= sx && mx < sx + 16 && my >= sy && my < sy + 15) {
 				hovered = stations.get(i);
 			}
 		}

@@ -11,7 +11,7 @@ public final class LayoutCalculator {
 	public static final int MIN_ROWS = 4;
 	public static final int MAX_ROWS = 8;
 	public static final int BODY_BASE_HEIGHT = 67;
-	public static final int SIDE_TAB_OVERHANG = 30;
+	public static final int SIDE_TAB_OVERHANG = 32;
 	public static final int TOP_TAB_OVERHANG = 21;
 	public static final int BOTTOM_ROW_OVERHANG = 21;
 	public static final int PANEL_GAP = 2;

@@ -153,7 +153,7 @@ public final class JeiInternals {
 		};
 	}
 
-	public static IBookmarkManager createBookmarkManager(IRuntimeRegistration registration) {
+	public static BookmarkBackend createBookmarkManager(IRuntimeRegistration registration) {
 		if (!degraded) {
 			try {
 				Minecraft mc = Minecraft.getInstance();
@@ -174,13 +174,40 @@ public final class JeiInternals {
 
 				BookmarkList list = new BookmarkList(rm, focusFactory, im, registryAccess, bookmarkConfig, clientConfig, guiHelper, codecHelper, factory, codec);
 				bookmarkConfig.loadBookmarks(rm, focusFactory, guiHelper, im, registryAccess, list, codecHelper, codec);
-				return new BookmarkManager(list, factory, rm, focusFactory, im, transferService);
+				BookmarkManager delegate = new BookmarkManager(list, factory, rm, focusFactory, im, transferService);
+
+				return new BookmarkBackend() {
+					@Override
+					public boolean isIngredientOrRecipeOutputBookmarked(ITypedIngredient<?> ingredient) {
+						ITypedIngredient<?> norm = im.normalizeTypedIngredient(ingredient);
+						if (delegate.contains(norm)) return true;
+						Object targetUid = uidOf(im, norm);
+						for (IElement<?> el : list.getElements()) {
+							ITypedIngredient<?> elTyped = el.getTypedIngredient();
+							if (elTyped.getType().equals(norm.getType()) && targetUid.equals(uidOf(im, elTyped))) {
+								return true;
+							}
+						}
+						return false;
+					}
+
+					@Override public boolean contains(ITypedIngredient<?> i) { return delegate.contains(im.normalizeTypedIngredient(i)); }
+					@Override public boolean add(ITypedIngredient<?> i) { return delegate.add(im.normalizeTypedIngredient(i)); }
+					@Override public boolean remove(ITypedIngredient<?> i) { return delegate.remove(im.normalizeTypedIngredient(i)); }
+					@Override public <R> boolean contains(mezz.jei.api.recipe.types.IRecipeType<R> t, R r) { return delegate.contains(t, r); }
+					@Override public <R> boolean add(mezz.jei.api.recipe.types.IRecipeType<R> t, R r) { return delegate.add(t, r); }
+					@Override public <R> boolean remove(mezz.jei.api.recipe.types.IRecipeType<R> t, R r) { return delegate.remove(t, r); }
+				};
 			} catch (Throwable t) {
 				degraded = true;
 				Bookbound.LOGGER.warn("JEI internal BookmarkManager unavailable; using SimpleBookmarkStore fallback", t);
 			}
 		}
 		return new SimpleBookmarkStore(registration.getIngredientManager());
+	}
+
+	private static <V> Object uidOf(IIngredientManager im, ITypedIngredient<V> typed) {
+		return im.getIngredientHelper(typed.getType()).getUid(typed, mezz.jei.api.ingredients.subtypes.UidContext.Ingredient);
 	}
 
 	public static Runnable addOverlayToggleListener(java.util.function.Consumer<Boolean> listener) {

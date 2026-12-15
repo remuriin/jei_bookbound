@@ -8,6 +8,7 @@ import io.github.remuriin.bookbound.core.MethodTabs;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.SideTab;
 import io.github.remuriin.bookbound.core.UnlockFilter;
+import io.github.remuriin.bookbound.jei.BookmarkBackend;
 import io.github.remuriin.bookbound.jei.IngredientSearchBackend;
 import io.github.remuriin.bookbound.jei.JeiInternals;
 import io.github.remuriin.bookbound.jei.bridge.BookmarkOverlayBridge;
@@ -57,7 +58,7 @@ public final class Bookbound {
 	private IRuntimeRegistration runtimeRegistration;
 	private IJeiRuntime runtime;
 	private IngredientSearchBackend searchBackend;
-	private IBookmarkManager bookmarkManager;
+	private BookmarkBackend bookmarkManager;
 	private Runnable overlayListenerRemoval = () -> {};
 
 	private boolean panelOpen = false;
@@ -236,7 +237,7 @@ public final class Bookbound {
 		for (ITypedIngredient<?> typed : matches) {
 			if (filterUnlocks && !UnlockFilter.isAllowed(typed, this.config, unlocked)) continue;
 			if (filterTab && !this.categoryResolver.matchesTab(typed, activeTab)) continue;
-			if (filterBookmarks && !this.bookmarkManager.contains(typed)) continue;
+			if (filterBookmarks && !this.bookmarkManager.isIngredientOrRecipeOutputBookmarked(typed)) continue;
 			if (filterCraftables && !isCraftableForDisplay(typed)) continue;
 			filtered.add(typed);
 		}
@@ -277,11 +278,15 @@ public final class Bookbound {
 
 	public void toggleBookmark(ITypedIngredient<?> ingredient) {
 		if (this.bookmarkManager == null || ingredient == null) return;
-		if (this.bookmarkManager.contains(ingredient)) {
-			this.bookmarkManager.remove(ingredient);
+		ITypedIngredient<?> normalized = this.runtime != null
+			? this.runtime.getIngredientManager().normalizeTypedIngredient(ingredient)
+			: ingredient;
+		if (this.bookmarkManager.contains(normalized)) {
+			this.bookmarkManager.remove(normalized);
 		} else {
-			this.bookmarkManager.add(ingredient);
+			this.bookmarkManager.add(normalized);
 		}
+		io.github.remuriin.bookbound.ui.BookboundSounds.playClick();
 	}
 
 	public <R> boolean isRecipeBookmarked(IRecipeType<R> type, R recipe) {

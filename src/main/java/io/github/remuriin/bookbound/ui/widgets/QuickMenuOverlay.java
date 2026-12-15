@@ -6,6 +6,7 @@ import io.github.remuriin.bookbound.config.BookboundConfig;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.Rect;
 import io.github.remuriin.bookbound.jei.JeiInternals;
+import io.github.remuriin.bookbound.ui.BookboundSounds;
 import io.github.remuriin.bookbound.ui.BookboundSprites;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -64,6 +65,7 @@ public final class QuickMenuOverlay {
 		for (MenuRow row : rows) {
 			Rect r = new Rect(card.x() + 14, y, card.width() - 28, ROW_H);
 			if (r.contains(event.x(), event.y())) {
+				BookboundSounds.playClick();
 				row.action().run();
 				return true;
 			}
