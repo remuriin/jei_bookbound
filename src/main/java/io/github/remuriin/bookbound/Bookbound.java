@@ -9,6 +9,10 @@ import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.SideTab;
 import io.github.remuriin.bookbound.jei.IngredientSearchBackend;
 import io.github.remuriin.bookbound.jei.JeiInternals;
+import io.github.remuriin.bookbound.jei.bridge.BookmarkOverlayBridge;
+import io.github.remuriin.bookbound.jei.bridge.BookboundRecipesGui;
+import io.github.remuriin.bookbound.jei.bridge.GuiRuntimeBridge;
+import io.github.remuriin.bookbound.jei.bridge.IngredientListBridge;
 import io.github.remuriin.bookbound.ui.BookboundPanel;
 import io.github.remuriin.bookbound.ui.ScreenHooks;
 import mezz.jei.api.constants.VanillaTypes;
@@ -45,6 +49,9 @@ public final class Bookbound {
 	private final CraftabilityService craftability = new CraftabilityService();
 	private final LookupHistory<ITypedIngredient<?>> lookupHistory = new LookupHistory<>(100);
 	private final BookboundPanel panel = new BookboundPanel();
+	private final BookboundRecipesGui recipesGui = new BookboundRecipesGui();
+	private final IngredientListBridge ingredientListBridge = new IngredientListBridge();
+	private final BookmarkOverlayBridge bookmarkOverlayBridge = new BookmarkOverlayBridge();
 
 	private IRuntimeRegistration runtimeRegistration;
 	private IJeiRuntime runtime;
@@ -85,8 +92,19 @@ public final class Bookbound {
 		this.searchBackend.setFilterText(this.state.searchQuery());
 		this.bookmarkManager = JeiInternals.createBookmarkManager(registration);
 		this.lookupHistory.setMaxSize(this.config.historySize);
+
 		registration.setIngredientFilter(this.searchBackend);
 		registration.setBookmarkManager(this.bookmarkManager);
+		registration.setRecipesGui(this.recipesGui);
+		registration.setIngredientListOverlay(this.ingredientListBridge);
+		registration.setBookmarkOverlay(this.bookmarkOverlayBridge);
+		registration.setGuiRuntime(new GuiRuntimeBridge(
+			this.recipesGui,
+			this.ingredientListBridge,
+			this.searchBackend,
+			this.bookmarkOverlayBridge,
+			this.bookmarkManager
+		));
 	}
 
 	public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
@@ -242,6 +260,10 @@ public final class Bookbound {
 			this.bookmarkManager.add(type, recipe);
 		}
 		this.methodTabs.invalidateLayouts();
+	}
+
+	public void recordLookup(ITypedIngredient<?> ingredient) {
+		recordHistory(ingredient);
 	}
 
 	private void recordHistory(ITypedIngredient<?> ingredient) {

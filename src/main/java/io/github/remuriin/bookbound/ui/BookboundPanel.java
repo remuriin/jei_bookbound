@@ -10,6 +10,7 @@ import io.github.remuriin.bookbound.core.SideTab;
 import io.github.remuriin.bookbound.jei.JeiInternals;
 import io.github.remuriin.bookbound.ui.widgets.HistoryList;
 import io.github.remuriin.bookbound.ui.widgets.ItemGrid;
+import io.github.remuriin.bookbound.ui.widgets.QuickMenuOverlay;
 import io.github.remuriin.bookbound.ui.widgets.RecipeView;
 import io.github.remuriin.bookbound.ui.widgets.SearchBar;
 import io.github.remuriin.bookbound.ui.widgets.SideTabStrip;
@@ -44,13 +45,16 @@ public final class BookboundPanel {
 	private final ItemGrid itemGrid = new ItemGrid();
 	private final RecipeView recipeView = new RecipeView();
 	private final HistoryList historyList = new HistoryList();
+	private final QuickMenuOverlay quickMenu = new QuickMenuOverlay();
 
 	private AbstractContainerScreen<?> attachedScreen;
+	private Screen standaloneScreen;
 	private PanelLayout layout;
 	private int lastMouseX;
 	private int lastMouseY;
 
 	public void attach(AbstractContainerScreen<?> screen, List<Rect> exclusionAreas) {
+		this.standaloneScreen = null;
 		this.attachedScreen = screen;
 		Rect invRect = new Rect(screen.leftPos, screen.topPos, screen.imageWidth, screen.imageHeight);
 		this.layout = LayoutCalculator.calculate(
@@ -63,12 +67,39 @@ public final class BookboundPanel {
 		this.searchBar.attach(this.layout, Bookbound.get().state());
 	}
 
+	public void attachStandalone(Screen screen, Rect virtualInv, List<Rect> exclusionAreas) {
+		this.attachedScreen = null;
+		this.standaloneScreen = screen;
+		this.layout = LayoutCalculator.calculate(
+			screen.width,
+			screen.height,
+			virtualInv,
+			exclusionAreas,
+			Bookbound.get().config()
+		);
+		this.searchBar.attach(this.layout, Bookbound.get().state());
+	}
+
 	public void detach(Screen screen) {
 		if (this.attachedScreen == screen) {
 			this.attachedScreen = null;
 			this.layout = null;
 			this.searchBar.unfocus();
+			Bookbound.get().state().setQuickMenuOpen(false);
+		} else if (this.standaloneScreen == screen) {
+			this.standaloneScreen = null;
+			this.layout = null;
+			this.searchBar.unfocus();
+			Bookbound.get().state().setQuickMenuOpen(false);
 		}
+	}
+
+	public Optional<ITypedIngredient<?>> getLastIngredientUnderMouse() {
+		return getIngredientUnderMouse(this.lastMouseX, this.lastMouseY);
+	}
+
+	public boolean isSearchFocused() {
+		return this.searchBar.isFocused(Bookbound.get().state());
 	}
 
 	public void syncSearchText(String query) {
@@ -92,6 +123,7 @@ public final class BookboundPanel {
 			return false;
 		}
 		PanelState state = Bookbound.get().state();
+		if (state.quickMenuOpen()) return true;
 		return this.layout.containsInteractivePoint(
 			mouseX,
 			mouseY,
@@ -206,6 +238,46 @@ public final class BookboundPanel {
 
 		// 5. Bottom row (floating wrench + bookmark on left, boxed history tab on right)
 		drawBottomRow(graphics, l, state, mouseX, mouseY);
+
+		// 6. Full-screen Quick Menu overlay (on top of everything when open)
+		if (state.quickMenuOpen()) {
+			this.quickMenu.extract(screen, graphics, state, mouseX, mouseY);
+		}
+	}
+
+	public void extractStandalone(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
+		this.lastMouseX = mouseX;
+		this.lastMouseY = mouseY;
+		if (this.standaloneScreen != screen || this.layout == null) return;
+		renderCore(null, screen, graphics, mouseX, mouseY, tickDelta);
+	}
+
+	private void renderCore(
+		AbstractContainerScreen<?> container, Screen host, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta
+	) {
+		Bookbound bookbound = Bookbound.get();
+		PanelState state = bookbound.state();
+		PanelLayout l = this.layout;
+		this.sideTabStrip.extract(graphics, l, state, bookbound.visibleSideTabs(), mouseX, mouseY);
+		if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			this.topTabStrip.extract(graphics, l, state, bookbound.methodTabs().categories(), bookbound.runtime().get().getRecipeManager(), mouseX, mouseY);
+		}
+		BookboundSprites.draw(graphics, BookboundSprites.PANEL_BACKGROUND, l.body());
+		if (state.hasSearchBar()) {
+			this.searchBar.extract(graphics, l, state, mouseX, mouseY, tickDelta);
+			BookboundSprites.draw(graphics, state.craftablesOnly() ? BookboundSprites.CRAFTABLES_ON : BookboundSprites.CRAFTABLES_OFF, l.craftablesToggle());
+		}
+		if (state.context() == PanelState.Context.ITEM_GRID) {
+			this.itemGrid.extract(graphics, l, state, bookbound.getDisplayedGridIngredients(), mouseX, mouseY);
+		} else if (state.isRecipeContext() && bookbound.runtime().isPresent()) {
+			this.recipeView.extract(container, graphics, l, state, bookbound.methodTabs(), bookbound.runtime().get(), mouseX, mouseY);
+		} else if (state.context() == PanelState.Context.HISTORY) {
+			this.historyList.extract(graphics, l, state, bookbound.lookupHistory().entries(), mouseX, mouseY);
+		}
+		drawBottomRow(graphics, l, state, mouseX, mouseY);
+		if (state.quickMenuOpen()) {
+			this.quickMenu.extract(host, graphics, state, mouseX, mouseY);
+		}
 	}
 
 	private static void drawBottomRow(
@@ -261,6 +333,19 @@ public final class BookboundPanel {
 		if (!this.isVisible() || this.attachedScreen != screen) {
 			return false;
 		}
+		if (this.quickMenu.onMouseClicked(screen, event, Bookbound.get().state())) {
+			return true;
+		}
+		return handleMouseClicked(screen, event);
+	}
+
+	public boolean onStandaloneMouseClicked(Screen screen, MouseButtonEvent event) {
+		if (this.standaloneScreen != screen || this.layout == null) return false;
+		if (this.quickMenu.onMouseClicked(screen, event, Bookbound.get().state())) return true;
+		return handleMouseClicked(null, event);
+	}
+
+	private boolean handleMouseClicked(AbstractContainerScreen<?> screen, MouseButtonEvent event) {
 		Bookbound bookbound = Bookbound.get();
 		PanelState state = bookbound.state();
 		PanelLayout l = this.layout;
@@ -328,13 +413,23 @@ public final class BookboundPanel {
 			}
 		}
 
-		return this.isBlockingMouse(screen, mx, my);
+		return screen != null && this.isBlockingMouse(screen, mx, my);
+	}
+
+	public boolean onStandaloneMouseScrolled(Screen screen, double mouseX, double mouseY, double scrollY) {
+		if (this.standaloneScreen != screen || this.layout == null) return false;
+		return handleMouseScrolled(mouseX, mouseY, scrollY);
 	}
 
 	public boolean onMouseScrolled(AbstractContainerScreen<?> screen, double mouseX, double mouseY, double scrollY) {
 		if (!this.isVisible() || this.attachedScreen != screen) {
 			return false;
 		}
+		if (Bookbound.get().state().quickMenuOpen()) return true;
+		return handleMouseScrolled(mouseX, mouseY, scrollY);
+	}
+
+	private boolean handleMouseScrolled(double mouseX, double mouseY, double scrollY) {
 		Bookbound bookbound = Bookbound.get();
 		PanelState state = bookbound.state();
 		PanelLayout l = this.layout;
@@ -361,6 +456,18 @@ public final class BookboundPanel {
 		return false;
 	}
 
+	public boolean onStandaloneKeyPressed(Screen screen, KeyEvent event) {
+		if (this.standaloneScreen != screen) return false;
+		PanelState state = Bookbound.get().state();
+		if (this.quickMenu.onKeyPressed(event, state)) return true;
+		if (this.searchBar.onKeyPressed(event, state)) return true;
+		return event.key() == InputConstants.KEY_BACKSPACE && state.onBackspace(this.searchBar.isFocused(state));
+	}
+
+	public boolean onStandaloneCharTyped(Screen screen, CharacterEvent event) {
+		return this.standaloneScreen == screen && this.searchBar.onCharTyped(event, Bookbound.get().state());
+	}
+
 	public boolean onKeyPressed(AbstractContainerScreen<?> screen, KeyEvent event) {
 		if (this.attachedScreen != screen) {
 			return false;
@@ -369,6 +476,9 @@ public final class BookboundPanel {
 		PanelState state = bookbound.state();
 
 		if (this.isVisible()) {
+			if (this.quickMenu.onKeyPressed(event, state)) {
+				return true;
+			}
 			if (this.searchBar.onKeyPressed(event, state)) {
 				return true;
 			}
