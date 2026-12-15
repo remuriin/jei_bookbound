@@ -7,6 +7,7 @@ import io.github.remuriin.bookbound.core.LookupHistory;
 import io.github.remuriin.bookbound.core.MethodTabs;
 import io.github.remuriin.bookbound.core.PanelState;
 import io.github.remuriin.bookbound.core.SideTab;
+import io.github.remuriin.bookbound.core.UnlockFilter;
 import io.github.remuriin.bookbound.jei.IngredientSearchBackend;
 import io.github.remuriin.bookbound.jei.JeiInternals;
 import io.github.remuriin.bookbound.jei.bridge.BookmarkOverlayBridge;
@@ -155,7 +156,28 @@ public final class Bookbound {
 	}
 
 	public List<SideTab> visibleSideTabs() {
-		return this.categoryResolver.tabs();
+		List<SideTab> allTabs = this.categoryResolver.tabs();
+		if (this.config.unlockMode == BookboundConfig.UnlockMode.SHOW_ALL || this.searchBackend == null) {
+			return allTabs;
+		}
+		java.util.Set<Item> unlocked = UnlockFilter.collectUnlockedItems();
+		List<ITypedIngredient<?>> allMatches = this.searchBackend.getMatchingIngredients();
+		List<SideTab> visible = new ArrayList<>();
+		for (SideTab tab : allTabs) {
+			if (PanelState.TAB_ALL.equals(tab.id())) {
+				visible.add(tab);
+				continue;
+			}
+			boolean hasUnlocked = false;
+			for (ITypedIngredient<?> ing : allMatches) {
+				if (this.categoryResolver.matchesTab(ing, tab.id()) && UnlockFilter.isAllowed(ing, this.config, unlocked)) {
+					hasUnlocked = true;
+					break;
+				}
+			}
+			if (hasUnlocked) visible.add(tab);
+		}
+		return visible;
 	}
 
 	public BookboundPanel panel() {
@@ -195,10 +217,13 @@ public final class Bookbound {
 		boolean filterTab = !PanelState.TAB_ALL.equals(activeTab);
 		boolean filterBookmarks = this.state.bookmarksOnly() && this.bookmarkManager != null;
 		boolean filterCraftables = this.state.craftablesOnly() && this.runtime != null;
-		if (!filterTab && !filterBookmarks && !filterCraftables) return matches;
+		boolean filterUnlocks = this.config.unlockMode == BookboundConfig.UnlockMode.VANILLA_UNLOCKS;
+		if (!filterTab && !filterBookmarks && !filterCraftables && !filterUnlocks) return matches;
 
+		java.util.Set<Item> unlocked = filterUnlocks ? UnlockFilter.collectUnlockedItems() : java.util.Set.of();
 		List<ITypedIngredient<?>> filtered = new ArrayList<>();
 		for (ITypedIngredient<?> typed : matches) {
+			if (filterUnlocks && !UnlockFilter.isAllowed(typed, this.config, unlocked)) continue;
 			if (filterTab && !this.categoryResolver.matchesTab(typed, activeTab)) continue;
 			if (filterBookmarks && !this.bookmarkManager.contains(typed)) continue;
 			if (filterCraftables && !isCraftableForDisplay(typed)) continue;
