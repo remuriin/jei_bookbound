@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "jei_bookbound",
+  "version": "${version}",
+  "name": "JEI Bookbound",
+  "description": "Replaces JEI's floating overlays and popups with a persistent recipe-book-style side panel.",
+  "authors": [
+    "remuriin"
+  ],
+  "contact": {
+    "homepage": "https://github.com/remuriin/jei_bookbound",
+    "sources": "https://github.com/remuriin/jei_bookbound"
+  },
+  "license": "MIT",
+  "icon": "assets/jei_bookbound/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.remuriin.bookbound.BookboundClient"
+    ],
+    "jei_mod_plugin": [
+      "io.github.remuriin.bookbound.jei.BookboundJeiPlugin"
+    ]
+  },
+  "mixins": [
+    "jei_bookbound.mixins.json"
+  ],
+  "accessWidener": "jei_bookbound.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "fabric-api": ">=0.156.3+26.3",
+    "jei": ">=31.24.0 <31.25",
+    "minecraft": "~26.3",
+    "java": ">=25"
+  }
+}
