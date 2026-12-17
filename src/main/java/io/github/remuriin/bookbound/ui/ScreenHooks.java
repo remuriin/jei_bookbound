@@ -29,7 +29,7 @@ public final class ScreenHooks {
 	}
 
 	private static void onAfterInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight) {
-		if (!(screen instanceof AbstractContainerScreen<?> containerScreen)) {
+		if (!(screen instanceof AbstractContainerScreen<?> containerScreen) || client.gui.screen() != screen) {
 			return;
 		}
 		if (!isSupportedScreen(containerScreen)) {
@@ -119,7 +119,11 @@ public final class ScreenHooks {
 			buttonX = pos.x();
 			buttonY = pos.y();
 		} else {
-			buttonX = Math.max(2, screen.leftPos - PanelToggleButton.WIDTH - 3);
+			if (config.panelSide == BookboundConfig.PanelSide.RIGHT) {
+				buttonX = Math.max(2, screen.leftPos - PanelToggleButton.WIDTH - 3);
+			} else {
+				buttonX = Math.min(screen.width - PanelToggleButton.WIDTH - 2, screen.leftPos + screen.imageWidth + 3);
+			}
 			buttonY = screen.topPos + 4;
 		}
 

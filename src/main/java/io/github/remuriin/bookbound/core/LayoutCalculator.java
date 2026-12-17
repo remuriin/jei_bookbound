@@ -6,10 +6,10 @@ import java.util.List;
 
 public final class LayoutCalculator {
 	public static final int BODY_WIDTH = 147;
-	public static final int SLOT_SIZE = 25;
-	public static final int GRID_COLUMNS = 5;
-	public static final int MIN_ROWS = 4;
-	public static final int MAX_ROWS = 8;
+	public static final int SLOT_SIZE = 20;
+	public static final int GRID_COLUMNS = 6;
+	public static final int MIN_ROWS = 5;
+	public static final int MAX_ROWS = 10;
 	public static final int BODY_BASE_HEIGHT = 67;
 	public static final int SIDE_TAB_OVERHANG = 32;
 	public static final int TOP_TAB_OVERHANG = 21;
@@ -101,8 +101,8 @@ public final class LayoutCalculator {
 		Rect craftablesToggle = new Rect(bodyX + 114, bodyY + 14, 22, 13);
 
 		Rect methodHeader = new Rect(bodyX + 11, bodyY + 32, 125, 13);
-		Rect gridArea = new Rect(bodyX + 11, bodyY + 31, GRID_COLUMNS * SLOT_SIZE, rows * SLOT_SIZE);
-		Rect recipeCardsArea = new Rect(bodyX + 11, bodyY + 48, 125, bodyHeight - 80);
+		Rect gridArea = new Rect(bodyX + 13, bodyY + 31, GRID_COLUMNS * SLOT_SIZE, rows * SLOT_SIZE);
+		Rect recipeCardsArea = new Rect(bodyX + 11, bodyY + 46, 125, bodyHeight - 72);
 		Rect pagerArea = new Rect(bodyX + 11, bodyY + bodyHeight - 29, 125, 18);
 
 		int bottomY = bodyY + bodyHeight;

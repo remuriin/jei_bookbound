@@ -31,17 +31,24 @@ public final class BookboundConfig {
 		FOLD_INTO_VANILLA
 	}
 
+	public int configVersion = 2;
 	public PanelSide panelSide = PanelSide.LEFT;
 	public UnlockMode unlockMode = UnlockMode.SHOW_ALL;
 	public ModTabsMode modTabs = ModTabsMode.PER_CREATIVE_TAB;
 	public boolean shiftInventory = true;
 	public boolean replaceVanillaRecipeButton = true;
-	public int maxRows = 8;
+	public int maxRows = 10;
 	public int historySize = 100;
 	public boolean rememberOpenState = true;
 	public boolean lastPanelOpen = false;
 
 	public void clamp() {
+		if (this.configVersion < 2) {
+			if (this.maxRows == 8) {
+				this.maxRows = 10;
+			}
+			this.configVersion = 2;
+		}
 		if (this.panelSide == null) {
 			this.panelSide = PanelSide.LEFT;
 		}
@@ -51,7 +58,7 @@ public final class BookboundConfig {
 		if (this.modTabs == null) {
 			this.modTabs = ModTabsMode.PER_CREATIVE_TAB;
 		}
-		this.maxRows = Math.max(4, Math.min(8, this.maxRows));
+		this.maxRows = Math.max(5, Math.min(10, this.maxRows));
 		this.historySize = Math.max(10, Math.min(500, this.historySize));
 	}
 
@@ -61,7 +68,9 @@ public final class BookboundConfig {
 			try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
 				BookboundConfig loaded = GSON.fromJson(reader, BookboundConfig.class);
 				if (loaded != null) {
+					boolean migrated = loaded.configVersion < 2;
 					loaded.clamp();
+					if (migrated) loaded.save();
 					return loaded;
 				}
 			} catch (Exception e) {

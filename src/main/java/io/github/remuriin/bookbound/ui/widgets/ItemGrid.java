@@ -88,10 +88,10 @@ public final class ItemGrid {
 					: BookboundSprites.SLOT_UNCRAFTABLE;
 				BookboundSprites.draw(graphics, slotSprite, sx, sy, LayoutCalculator.SLOT_SIZE, LayoutCalculator.SLOT_SIZE);
 
-				IngredientTooltipHelper.renderIngredient(graphics, entry, sx + 4, sy + 4);
+				IngredientTooltipHelper.renderIngredient(graphics, entry, sx + 2, sy + 2);
 				if (mouseX >= sx && mouseX < sx + LayoutCalculator.SLOT_SIZE
 					&& mouseY >= sy && mouseY < sy + LayoutCalculator.SLOT_SIZE) {
-					graphics.fill(sx + 2, sy + 2, sx + 22, sy + 22, 0x55FFFFFF);
+					graphics.fill(sx + 2, sy + 2, sx + 18, sy + 18, 0x55FFFFFF);
 					hovered = entry;
 				}
 			}

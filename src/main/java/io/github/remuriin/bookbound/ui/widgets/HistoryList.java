@@ -61,9 +61,9 @@ public final class HistoryList {
 				int sy = area.y() + row * LayoutCalculator.SLOT_SIZE;
 				BookboundSprites.draw(g, BookboundSprites.SLOT_CRAFTABLE, sx, sy, LayoutCalculator.SLOT_SIZE, LayoutCalculator.SLOT_SIZE);
 				ITypedIngredient<?> entry = entries.get(idx);
-				IngredientTooltipHelper.renderIngredient(g, entry, sx + 4, sy + 4);
+				IngredientTooltipHelper.renderIngredient(g, entry, sx + 2, sy + 2);
 				if (mx >= sx && mx < sx + LayoutCalculator.SLOT_SIZE && my >= sy && my < sy + LayoutCalculator.SLOT_SIZE) {
-					g.fill(sx + 2, sy + 2, sx + 22, sy + 22, 0x55FFFFFF);
+					g.fill(sx + 2, sy + 2, sx + 18, sy + 18, 0x55FFFFFF);
 					hovered = entry;
 				}
 			}

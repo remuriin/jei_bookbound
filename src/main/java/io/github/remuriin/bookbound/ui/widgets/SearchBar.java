@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 
 public final class SearchBar {
 	private EditBox editBox;
+	private boolean swallowNextChar = false;
 	private final Consumer<String> onQueryChanged;
 
 	public SearchBar(Consumer<String> onQueryChanged) {
@@ -49,7 +50,17 @@ public final class SearchBar {
 		return state.hasSearchBar() && this.editBox != null && this.editBox.isFocused();
 	}
 
+	public boolean focusByHotkey(PanelState state) {
+		if (!state.hasSearchBar() || this.editBox == null || this.editBox.isFocused()) {
+			return false;
+		}
+		this.editBox.setFocused(true);
+		this.swallowNextChar = true;
+		return true;
+	}
+
 	public void unfocus() {
+		this.swallowNextChar = false;
 		if (this.editBox != null) {
 			this.editBox.setFocused(false);
 		}
@@ -78,6 +89,7 @@ public final class SearchBar {
 	}
 
 	public boolean onMouseClicked(MouseButtonEvent event, PanelLayout layout, PanelState state) {
+		this.swallowNextChar = false;
 		if (!state.hasSearchBar() || this.editBox == null) {
 			return false;
 		}
@@ -96,6 +108,7 @@ public final class SearchBar {
 	}
 
 	public boolean onKeyPressed(KeyEvent event, PanelState state) {
+		this.swallowNextChar = false;
 		if (!this.isFocused(state)) {
 			return false;
 		}
@@ -111,6 +124,10 @@ public final class SearchBar {
 	}
 
 	public boolean onCharTyped(CharacterEvent event, PanelState state) {
+		if (this.swallowNextChar) {
+			this.swallowNextChar = false;
+			return true;
+		}
 		if (!this.isFocused(state)) {
 			return false;
 		}
