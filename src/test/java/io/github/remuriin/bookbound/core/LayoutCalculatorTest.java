@@ -24,7 +24,7 @@ class LayoutCalculatorTest {
 
 		PanelLayout layout = LayoutCalculator.calculate(screenW, screenH, invRect, List.of(), config);
 
-		assertEquals(8, layout.rows());
+		assertEquals(10, layout.rows());
 		assertEquals(147, layout.body().width());
 		assertEquals(267, layout.body().height());
 		// Midline of Bookbound body matches midline of vanilla inventory, overshooting top & bottom equally
@@ -46,7 +46,7 @@ class LayoutCalculatorTest {
 
 		PanelLayout layout = LayoutCalculator.calculate(screenW, screenH, invRect, List.of(), config);
 
-		assertTrue(layout.rows() >= 4 && layout.rows() < 8);
+		assertTrue(layout.rows() >= 5 && layout.rows() < 10);
 		assertEquals(147, layout.body().width());
 		assertTrue(layout.body().y() >= LayoutCalculator.TOP_TAB_OVERHANG + LayoutCalculator.SCREEN_MARGIN);
 		assertTrue(layout.body().bottom() + LayoutCalculator.BOTTOM_ROW_OVERHANG <= screenH - LayoutCalculator.SCREEN_MARGIN);
@@ -61,8 +61,8 @@ class LayoutCalculatorTest {
 
 		PanelLayout layout = LayoutCalculator.calculate(screenW, screenH, invRect, List.of(), config);
 
-		assertEquals(4, layout.rows());
-		assertEquals(67 + 4 * 25, layout.body().height());
+		assertEquals(5, layout.rows());
+		assertEquals(67 + 5 * 20, layout.body().height());
 	}
 
 	@Test

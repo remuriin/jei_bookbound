@@ -23,7 +23,7 @@ class UnlockFilterTest {
 		cfg.panelSide = null;
 		cfg.clamp();
 
-		assertEquals(8, cfg.maxRows);
+		assertEquals(10, cfg.maxRows);
 		assertEquals(10, cfg.historySize);
 		assertEquals(BookboundConfig.PanelSide.LEFT, cfg.panelSide);
 	}

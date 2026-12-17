@@ -432,6 +432,7 @@ public final class BookboundPanel {
 		PanelState state = Bookbound.get().state();
 		if (this.quickMenu.onKeyPressed(event, state)) return true;
 		if (this.searchBar.onKeyPressed(event, state)) return true;
+		if (tryFocusSearchHotkey(screen, event, state)) return true;
 		return event.key() == InputConstants.KEY_BACKSPACE && state.onBackspace(this.searchBar.isFocused(state));
 	}
 
@@ -451,6 +452,9 @@ public final class BookboundPanel {
 				return true;
 			}
 			if (this.searchBar.onKeyPressed(event, state)) {
+				return true;
+			}
+			if (tryFocusSearchHotkey(screen, event, state)) {
 				return true;
 			}
 			if (event.key() == InputConstants.KEY_BACKSPACE && state.onBackspace(this.searchBar.isFocused(state))) {
@@ -498,6 +502,20 @@ public final class BookboundPanel {
 			return false;
 		}
 		return this.searchBar.onCharTyped(event, Bookbound.get().state());
+	}
+
+	private boolean tryFocusSearchHotkey(Screen screen, KeyEvent event, PanelState state) {
+		if (event.key() != InputConstants.KEY_T || event.modifiers() != 0 || state.quickMenuOpen()) {
+			return false;
+		}
+		if (screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox) {
+			return false;
+		}
+		if (this.searchBar.focusByHotkey(state)) {
+			screen.setFocused(null);
+			return true;
+		}
+		return false;
 	}
 
 	private Optional<ITypedIngredient<?>> resolveHoveredIngredient(

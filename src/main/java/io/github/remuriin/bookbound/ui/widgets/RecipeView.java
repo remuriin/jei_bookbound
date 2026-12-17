@@ -29,9 +29,9 @@ import java.util.List;
 import java.util.Optional;
 
 public final class RecipeView {
-	private static final int CARD_PADDING = 5;
+	private static final int CARD_PADDING = 4;
 	private static final int MINI_BTN = 13;
-	private static final int CARD_GAP = 5;
+	private static final int CARD_GAP = 4;
 	private static final int MAX_INNER_W = 117;
 
 	private record CardPlacement(
