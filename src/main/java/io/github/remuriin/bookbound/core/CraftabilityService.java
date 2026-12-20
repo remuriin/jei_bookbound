@@ -26,6 +26,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.RecipeBookMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -50,7 +52,8 @@ import java.util.Set;
 public final class CraftabilityService {
 	private Class<?> cachedScreenClass;
 	private Class<?> cachedScopeScreenClass;
-	private int cachedInventoryRevision = -1;
+	private long cachedInventoryFingerprint = 0L;
+	private boolean hasCachedInventory = false;
 	private boolean pocket2x2Only = true;
 	private boolean machineScoped = false;
 	private List<IRecipeCategory<?>> activeCategories = List.of();
@@ -61,7 +64,8 @@ public final class CraftabilityService {
 	private final Set<String> scopedNonItemUids = new HashSet<>();
 
 	public void invalidate() {
-		this.cachedInventoryRevision = -1;
+		this.hasCachedInventory = false;
+		this.cachedInventoryFingerprint = 0L;
 		this.cachedScopeScreenClass = null;
 		this.machineScoped = false;
 		this.scopedItems.clear();
@@ -74,13 +78,14 @@ public final class CraftabilityService {
 		if (player == null || runtime == null) return;
 
 		Inventory inv = player.getInventory();
-		int rev = inv.getTimesChanged();
+		long fingerprint = computeInventoryFingerprint(inv, screen);
 		Class<?> screenClass = screen != null ? screen.getClass() : null;
-		if (rev == this.cachedInventoryRevision && screenClass == this.cachedScreenClass) {
+		if (this.hasCachedInventory && fingerprint == this.cachedInventoryFingerprint && screenClass == this.cachedScreenClass) {
 			return;
 		}
 
-		this.cachedInventoryRevision = rev;
+		this.hasCachedInventory = true;
+		this.cachedInventoryFingerprint = fingerprint;
 		this.cachedScreenClass = screenClass;
 		this.itemCache.clear();
 		this.stackedContents.clear();
@@ -94,7 +99,64 @@ public final class CraftabilityService {
 			}
 		}
 
+		if (screen != null) {
+			AbstractContainerMenu menu = screen.getMenu();
+			ItemStack carried = menu.getCarried();
+			if (!carried.isEmpty()) {
+				this.stackedContents.accountStack(carried);
+				this.itemCounts.merge(carried.getItem(), carried.getCount(), Integer::sum);
+			}
+			if (menu instanceof RecipeBookMenu recipeBookMenu) {
+				recipeBookMenu.fillCraftSlotsStackedContents(this.stackedContents);
+				for (Slot slot : menu.slots) {
+					if (slot.container != inv && slot.hasItem()) {
+						ItemStack stack = slot.getItem();
+						if (!stack.isEmpty() && slot.mayPlace(stack)) {
+							this.itemCounts.merge(stack.getItem(), stack.getCount(), Integer::sum);
+						}
+					}
+				}
+			}
+		}
+
 		resolveScreenCategories(screen, runtime);
+	}
+
+	private static long computeInventoryFingerprint(Inventory inv, AbstractContainerScreen<?> screen) {
+		long hash = 1469598103934665603L ^ inv.getTimesChanged();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (!stack.isEmpty()) {
+				hash = foldStack(hash, i, stack.getItem(), stack.getCount());
+			}
+		}
+		if (screen != null) {
+			AbstractContainerMenu menu = screen.getMenu();
+			ItemStack carried = menu.getCarried();
+			if (!carried.isEmpty()) {
+				hash = foldStack(hash, -1, carried.getItem(), carried.getCount());
+			}
+			if (menu instanceof RecipeBookMenu) {
+				for (int i = 0; i < menu.slots.size(); i++) {
+					Slot slot = menu.slots.get(i);
+					if (slot.container != inv && slot.hasItem()) {
+						ItemStack stack = slot.getItem();
+						if (!stack.isEmpty()) {
+							hash = foldStack(hash, 1000 + i, stack.getItem(), stack.getCount());
+						}
+					}
+				}
+			}
+		}
+		return hash;
+	}
+
+	static long foldStack(long hash, int slotIndex, Object itemKey, int count) {
+		long h = hash;
+		h = (h ^ slotIndex) * 1099511628211L;
+		h = (h ^ System.identityHashCode(itemKey)) * 1099511628211L;
+		h = (h ^ count) * 1099511628211L;
+		return h;
 	}
 
 	public boolean isCraftable(ITypedIngredient<?> ingredient, AbstractContainerScreen<?> screen, IJeiRuntime runtime) {

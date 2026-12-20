@@ -70,4 +70,25 @@ class PanelStateTest {
 		assertEquals(PanelState.TAB_BUILDING, state.sideTabId());
 		assertTrue(state.hasSearchBar());
 	}
+
+	@Test
+	void changingSearchQueryExitsRecipeContextToItemGrid() {
+		PanelState state = new PanelState();
+		state.setSearchQuery("iron");
+		state.openRecipe("iron_ingot");
+		assertEquals(PanelState.Context.RECIPE_VIEW, state.context());
+
+		state.setSearchQuery("iron");
+		assertEquals(PanelState.Context.RECIPE_VIEW, state.context());
+
+		state.setSearchQuery("shears");
+		assertEquals(PanelState.Context.ITEM_GRID, state.context());
+		assertEquals("shears", state.searchQuery());
+
+		state.openUses("iron_ingot");
+		assertEquals(PanelState.Context.USES_VIEW, state.context());
+		state.setSearchQuery("flint");
+		assertEquals(PanelState.Context.ITEM_GRID, state.context());
+		assertEquals("flint", state.searchQuery());
+	}
 }

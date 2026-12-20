@@ -216,6 +216,11 @@ public final class PanelState {
 		if (!normalized.equals(this.searchQuery)) {
 			this.searchQuery = normalized;
 			this.gridPage = 0;
+			if (this.isRecipeContext()) {
+				this.context = Context.ITEM_GRID;
+				this.focusedIngredient = null;
+				resetMethodAxis();
+			}
 		}
 	}
 

@@ -56,6 +56,7 @@ public final class BookboundPanel {
 	public void attach(AbstractContainerScreen<?> screen, List<Rect> exclusionAreas) {
 		this.standaloneScreen = null;
 		this.attachedScreen = screen;
+		Bookbound.get().craftability().invalidate();
 		Rect invRect = new Rect(screen.leftPos, screen.topPos, screen.imageWidth, screen.imageHeight);
 		this.layout = LayoutCalculator.calculate(
 			screen.width,
