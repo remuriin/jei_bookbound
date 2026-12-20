@@ -57,7 +57,9 @@ public final class BookboundPanel {
 		this.standaloneScreen = null;
 		this.attachedScreen = screen;
 		Bookbound.get().craftability().invalidate();
-		Rect invRect = new Rect(screen.leftPos, screen.topPos, screen.imageWidth, screen.imageHeight);
+		int dx = ScreenShift.getShiftX(screen);
+		int effectiveWidth = ScreenShift.effectiveWidth(screen);
+		Rect invRect = new Rect(screen.leftPos + dx, screen.topPos, effectiveWidth, screen.imageHeight);
 		this.layout = LayoutCalculator.calculate(
 			screen.width,
 			screen.height,
@@ -541,7 +543,7 @@ public final class BookboundPanel {
 		}
 
 		return runtime.getScreenHelper()
-			.getClickableIngredientUnderMouse(screen, mouseX, mouseY)
+			.getClickableIngredientUnderMouse(screen, mouseX - ScreenShift.getShiftX(screen), mouseY)
 			.<ITypedIngredient<?>>map(IClickableIngredient::getTypedIngredient)
 			.findFirst();
 	}

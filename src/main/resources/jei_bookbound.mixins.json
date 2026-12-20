@@ -7,10 +7,9 @@
   "client": [
     "AbstractContainerScreenMixin",
     "AbstractRecipeBookScreenMixin",
-    "AnvilScreenMixin",
-    "EnchantmentScreenMixin",
-    "ExtractBackgroundLeftPosMixin",
-    "MerchantScreenMixin"
+    "GuiGraphicsExtractorMixin",
+    "MouseHandlerMixin",
+    "ScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

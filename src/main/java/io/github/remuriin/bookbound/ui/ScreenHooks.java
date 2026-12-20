@@ -64,7 +64,7 @@ public final class ScreenHooks {
 
 	private static boolean handleClickableRecipeArea(AbstractContainerScreen<?> screen, double mx, double my) {
 		return Bookbound.get().runtime().map(rt -> {
-			double relX = mx - screen.leftPos;
+			double relX = (mx - ScreenShift.getShiftX(screen)) - screen.leftPos;
 			double relY = my - screen.topPos;
 			var area = rt.getScreenHelper().getGuiClickableArea(screen, relX, relY).findFirst();
 			if (area.isPresent()) {
@@ -76,11 +76,12 @@ public final class ScreenHooks {
 	}
 
 	private static List<Rect> collectExclusionAreas(AbstractContainerScreen<?> screen, BookboundPanel panel) {
+		int dx = ScreenShift.getShiftX(screen);
 		return Bookbound.get().runtime()
 			.map(IJeiRuntime::getScreenHelper)
 			.map(helper -> helper.getGuiExclusionAreas(screen)
 				.filter(r -> !isOwnArea(r, panel))
-				.map(r -> new Rect(r.getX(), r.getY(), r.getWidth(), r.getHeight()))
+				.map(r -> new Rect(r.getX() + dx, r.getY(), r.getWidth(), r.getHeight()))
 				.toList()
 			)
 			.orElse(List.of());
@@ -119,10 +120,12 @@ public final class ScreenHooks {
 			buttonX = pos.x();
 			buttonY = pos.y();
 		} else {
+			int dx = ScreenShift.getShiftX(screen);
+			int effectiveWidth = ScreenShift.effectiveWidth(screen);
 			if (config.panelSide == BookboundConfig.PanelSide.RIGHT) {
-				buttonX = Math.max(2, screen.leftPos - PanelToggleButton.WIDTH - 3);
+				buttonX = Math.max(2 - dx, screen.leftPos - PanelToggleButton.WIDTH - 3);
 			} else {
-				buttonX = Math.min(screen.width - PanelToggleButton.WIDTH - 2, screen.leftPos + screen.imageWidth + 3);
+				buttonX = Math.min(screen.width - dx - PanelToggleButton.WIDTH - 2, screen.leftPos + effectiveWidth + 3);
 			}
 			buttonY = screen.topPos + 4;
 		}
