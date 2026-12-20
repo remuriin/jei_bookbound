@@ -6,7 +6,10 @@
   "mixins": [],
   "client": [
     "AbstractContainerScreenMixin",
-    "AbstractRecipeBookScreenMixin"
+    "AbstractRecipeBookScreenMixin",
+    "GuiGraphicsExtractorMixin",
+    "MouseHandlerMixin",
+    "ScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1
