@@ -124,10 +124,11 @@ public final class ScreenHooks {
 			int effectiveWidth = ScreenShift.effectiveWidth(screen);
 			if (config.panelSide == BookboundConfig.PanelSide.RIGHT) {
 				buttonX = Math.max(2 - dx, screen.leftPos - PanelToggleButton.WIDTH - 3);
+				buttonY = screen.topPos + 4;
 			} else {
 				buttonX = Math.min(screen.width - dx - PanelToggleButton.WIDTH - 2, screen.leftPos + effectiveWidth + 3);
+				buttonY = screen.topPos + 4 + toggleButtonTopOffset(screen);
 			}
-			buttonY = screen.topPos + 4;
 		}
 
 		widgets.removeIf(w -> w instanceof PanelToggleButton);
@@ -135,5 +136,9 @@ public final class ScreenHooks {
 			Bookbound.get().togglePanel();
 			screen.init(screen.width, screen.height);
 		}));
+	}
+
+	private static int toggleButtonTopOffset(AbstractContainerScreen<?> screen) {
+		return screen.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.") ? 27 : 0;
 	}
 }
