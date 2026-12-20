@@ -9,7 +9,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(MouseHandler.class)
+@Mixin(value = MouseHandler.class, priority = 500)
 public abstract class MouseHandlerMixin {
 	@WrapOperation(
 		method = "onButton",
