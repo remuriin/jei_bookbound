@@ -6,7 +6,11 @@
   "mixins": [],
   "client": [
     "AbstractContainerScreenMixin",
-    "AbstractRecipeBookScreenMixin"
+    "AbstractRecipeBookScreenMixin",
+    "AnvilScreenMixin",
+    "EnchantmentScreenMixin",
+    "ExtractBackgroundLeftPosMixin",
+    "MerchantScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1
